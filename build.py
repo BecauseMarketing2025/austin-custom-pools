@@ -19,7 +19,7 @@ IMG = {  # photos stay in the client's own Wix media library
  'day': 'd12b1c_6caa87bb5f0845c4913c814e316ecd94~mv2.jpg', 'dusk': 'd12b1c_e62ab4e0021c4e4f9615bd1df20e7d7f~mv2.jpg',
  'grotto': 'd12b1c_cb35b5fb446540ca90537f8967227bbd~mv2.jpg', 'scupper': 'd12b1c_d312892d8b864f3da0222f950d1b447d~mv2_d_5184_3456_s_4_2.jpg', 'firebowls': 'd12b1c_8aa4022ffa754560a9a6d9c8f429348e~mv2.jpeg',
  'spa': 'd12b1c_76ddd73eb269440ca20972592ee7c6e8~mv2.jpg', 'geyser': 'd12b1c_4416ee4b0dd448b6b25222741c49d27c~mv2_d_3888_2592_s_4_2.jpg', 'nightfree': 'd12b1c_b950956d727f4b02852017385a0c3cdc~mv2_d_3000_2000_s_2.jpg',
- 'family': 'd12b1c_c122d721123c4df591dd0f1a7573c5f7~mv2.jpg', 'rebar': 'd12b1c_fbadcfcdc5c24ffb9f1d8f023976bcb3~mv2.jpg',
+ 'rebar': 'd12b1c_fbadcfcdc5c24ffb9f1d8f023976bcb3~mv2.jpg',
  'b1': G.format('6c64548b0dbc47b88434501ce24fe36f'), 'a1': G.format('bdc3a8176ae84a6cbd0655bb4d710514'), 'b2': G.format('24ec0bdb58bc4e2f96886612b16a4fcc'), 'a2': G.format('c6d1be11cc0440079b297dbcf5f25d63'),
  'b3': G.format('9501e63fc57c4f2b9acc40b6253d31f2'), 'a3': G.format('03e2263384c44ad7ac29ed383214be44'), 'b4': G.format('f56c1e10f8214de6b167bd963651e491'), 'a4': G.format('a14747b5fe444f28903eca4f1d5db86f'),
  'r1': 'd12b1c_ab003cea8c9441f18e07fff86187838c~mv2.jpg', 'r2': 'd12b1c_f32ad5ee04bb45cea5d208d0a0ff9b03~mv2.jpg', 'r3': 'd12b1c_bf4f39e837754e78abc3cb210ecbda39~mv2.jpg', 'r4': 'd12b1c_7815e5a490dd4ea0a022d749dbb8e272~mv2.jpg', 'r5': 'd12b1c_881718cc1a5d46d192154acc330aa687~mv2.jpg',
@@ -35,6 +35,7 @@ def url(k, w, h=None):
     return f'https://static.wixstatic.com/media/{IMG[k]}/v1/fill/w_{w},h_{h},al_c,q_82,enc_auto/acp.jpg'
 def fit(k, w, h): return f'https://static.wixstatic.com/media/{IMG[k]}/v1/fit/w_{w},h_{h},q_90,enc_auto/acp.png'
 def pic(k, alt, w=1200, h=None, sizes='100vw', lazy=True, cls='', attr=''):
+    if k == 'family': return f'<img data-a="family.jpg" data-ph width="1242" height="753" alt="{html.escape(alt)}" decoding="async">'
     h = h or round(w * 2 / 3); r = h / w
     ss = ', '.join(f'{url(k, x, round(x*r))} {x}w' for x in (480, 800, 1200, 1800, 2400) if x <= w)
     return f'<img src="{url(k, min(w,1200), round(min(w,1200)*r))}" srcset="{ss}" sizes="{sizes}" width="{w}" height="{h}" alt="{html.escape(alt)}"' + (' loading="lazy" decoding="async"' if lazy else ' fetchpriority="high"') + (f' class="{cls}"' if cls else '') + (f' {attr}' if attr else '') + '>'
@@ -48,7 +49,7 @@ FEATURES = [
 ]
 def mega():
     def ml(i, href, t, d): return f'<a class="ml" style="--i:{i}" href="{href}"><b>{t}</b><span>{d}</span>{ARW}</a>'
-    def view(ks): return '<div class="mv" aria-hidden="true">' + ''.join(f'<img src="{fit(k,900,700) if k == "family" else url(k,900,700)}" alt="" loading="lazy"' + (' class="on"' if i == 0 else '') + (' data-fit' if k == "family" else '') + '>' for i, k in enumerate(ks)) + '</div>'
+    def view(ks): return '<div class="mv" aria-hidden="true">' + ''.join(('<img data-a="family.jpg" data-ph alt=""' if k == "family" else f'<img src="{url(k,900,700)}" alt="" loading="lazy"') + (' class="on"' if i == 0 else '') + (' data-fit' if k == "family" else '') + '>' for i, k in enumerate(ks)) + '</div>'
     b = ml(0,'new-construction.html','New construction','A pool designed around your yard, from first sketch to first swim') + ml(1,'design-your-pool.html','Design your pool','Build it in 3D and see it change') + ml(2,'process.html','The process','Design, permits, nine build stages, then Pool School') + ml(3,'3d-designs.html','3D designs','Walk your backyard before a shovel goes in') + ml(4,'remodel.html','Pool remodels','Bring an old pool back, or start it over') + ml(5,'projects.html','Project stories','Four finished pools, up close')
     a = ml(0,'about-us.html','Austin\u2019s story','The repairman who became a builder') + ml(1,'testimonials.html','Testimonials','Homeowners, in their own words') + ml(2,'review.html','Review us','Already swimming? Tell us how we did') + ml(3,'social.html','Social','What custom pools are for, mostly dogs') + ml(4,'pool-school.html','Pool School','How to look after your pool') + ml(5,'blog.html','Blog','Cost, permits, clay soil and more')
     f = ''.join(f'<div class="mc" style="--i:{i}"><h3><a href="features.html#{n.lower()}">{n}</a></h3><ul>' + ''.join(f'<li>{x}</li>' for x in l[:6]) + '</ul></div>' for i, (n, _, _, l) in enumerate(FEATURES))
@@ -230,10 +231,31 @@ OFFER = f"""<section class="offer" id="quote">{pic('grotto','',2400,1600,lazy=Fa
 # ---- social posts
 POSTS = [('s2','Custom pools for good boys: a pug swimming'),('s1','Custom pools are for having fun like nobody\u2019s watching: a woman on a flamingo float'),('s5','Custom pools for summer fun: a child in a rainbow ring'),('s10','Custom pools are for making a splash: two people jumping in'),('s3','Custom pools for aqua therapy: a woman floating on her back'),('s11','Custom pools for family time: a family in snorkel masks'),('s4','Have fun your way, we won\u2019t judge: pool floats and confetti'),('s14','Custom pools are for having a blast: a girl in sunglasses on the ladder'),
  ('s6','Custom pools for splash day: a toddler in a ring'),('s8','Custom pools are for health: a swimmer underwater'),('s12','Custom pools for at-home vacations: a boy swimming underwater'),('s15','Custom pools for stress relief: a woman floating'),('s9','Custom pools are for Valentine\u2019s Day fun: a family playing in a pool'),('s13','Custom pools are for soaking up the sun: a woman on a yellow float'),('s7','Custom pools for staying safe: a home pool with palms')]
+POSTS2 = [('08282020', 'unforgettable memories: a swimmer flips her hair out of the water'),
+ ('08242020', 'one more throw: a golden retriever with a ball'),
+ ('09172020', 'morning sun: a woman in a sun hat at the edge of the pool'),
+ ('10082020', 'relaxation: a woman on a donut float'),
+ ('12102020', 'ripples and wrinkles: a bulldog swimming'),
+ ('10052020', 'new friends: kids jumping in with floats'),
+ ('09252020', 'chill zones: a woman on a pink ring'),
+ ('11232020', 'maximum splashing: a husky swimming'),
+ ('09042020', 'weekend getaways: a swimmer resting on the edge'),
+ ('12172020', 'family time: a dad with two boys on his shoulders'),
+ ('10192020', 'priceless smiles: parents lifting their little one'),
+ ('12242020', 'dog days: a dog paddling with a ball'),
+ ('09282020', 'sweet treats: a woman on a sprinkle float'),
+ ('12282020', 'at-home workouts: a man swimming laps'),
+ ('11022020', 'happy days: a woman in a yellow hat on the deck'),
+ ('12032020', 'outdoor living: a pool, spa and umbrellas under the trees'),
+ ('11122020', 'adventurers: two kids at the waterline'),
+ ('09212020', 'catching some rays: friends on a swan float'),
+ ('12072020', 'soaking up the sun: a woman resting by the water'),
+ ('12212020', 'getting big and strong: a boy in goggles')] # kept in site/assets as post-<date>.webp
+def post2(d, a): return f'<button type="button" data-full="post-{d}.webp" data-alt="Custom pools are for {a}"><img data-a="post-{d}.webp" data-ph width="1200" height="900" alt="Custom pools are for {a}" decoding="async"></button>'
 def post(k, a): return f'<button type="button" data-full="{url(k,1600,1200)}" data-alt="{a}">{pic(k,a,1200,900,"(max-width:900px) 46vw,32vw")}</button>'
 FB = 'https://www.facebook.com/AustinCustomPoolsInc'
 SOCIAL = (ph('Custom pools are for <span class="rot" data-words="good boys.|splash days.|family time.|stress relief.|at-home vacations.">good boys.</span>', 'We love seeing our clients enjoy their pools for decades. Follow along for the fun and the newest designs.', 'blue2', 'Blue-lit pool with palms and flagstone').replace('<h1>','<h1 class="rh" aria-label="Custom pools are for good boys, splash days, family time, stress relief and at-home vacations.">')
- + f'<section class="light posts" aria-label="Our posts"><div class="dact" data-dir="-1">{"".join(post(*x) for x in POSTS[:8])}</div><div class="dr" data-dir="1">{"".join(post(*x) for x in POSTS[8:])}</div><div class="wrap pf"><h2 class="rv">See you on Facebook.</h2><div class="txt rv" style="--d:1"><p class="lead">New pools, before and afters, and the occasional pug.</p><a class="btn a" href="{FB}" target="_blank" rel="noopener">Connect with us</a></div></div></section>' + quote('lake3'))
+ + f'<section class="light posts" aria-label="Our posts"><div class="dact" data-dir="-1">{"".join(post(*x) for x in POSTS[:8])}</div><div class="dr" data-dir="1">{"".join(post(*x) for x in POSTS[8:])}</div><div class="dr" data-dir="-1">{"".join(post2(*x) for x in POSTS2[:10])}</div><div class="dr" data-dir="1">{"".join(post2(*x) for x in POSTS2[10:])}</div><div class="wrap pf"><h2 class="rv">See you on Facebook.</h2><div class="txt rv" style="--d:1"><p class="lead">New pools, before and afters, and the occasional pug.</p><a class="btn a" href="{FB}" target="_blank" rel="noopener">Connect with us</a></div></div></section>' + quote('lake3'))
 
 # ---- the brochure, as slides Austin can present. Arrow keys move between them.
 NUMS = [('1992','In the pool business since'),('155+','Custom pools built'),('8 weeks','Average build time'),('58 points','Quality control inspection'),('3 years','Warranty on Pentair equipment'),('5.0','Google rating'),('$1 million','Insured and bonded')]
