@@ -58,11 +58,18 @@ export function start(root, host = null) {
   root.addEventListener('pointerenter', (e) => { const b = e.target.classList?.contains('btn') && e.target; if (!b || RM) return; const r = b.getBoundingClientRect(), i = document.createElement('i'); i.style.left = e.clientX - r.left + 'px'; i.style.top = e.clientY - r.top + 'px'; b.append(i); setTimeout(() => i.remove(), 820); }, true);
   const io = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -9% 0px' });
   $$('.rv,.wipe').forEach((e) => io.observe(e));
-  const read = $('.read');
-  if (read) {
-    $$('p', read).forEach((p) => { p.innerHTML = p.textContent.split(' ').map((w) => `<span class="w">${w}</span>`).join(' '); });
-    const w = $$('.w', read);
-    ticks.push((y, h) => { if (!near(read)) return; const b = read.getBoundingClientRect(), k = RM ? 1 : clamp((h * .82 - b.top) / (b.height + h * .28)); w.forEach((s, i) => s.style.setProperty('--o', clamp(k * (w.length + 8) - i, 0, 8) / 8)); });
+  const Sc = $('.svc');
+  if (Sc) {
+    const cv = $('canvas', Sc), box = $('.slabs', Sc), sl = $$('.sl', Sc), ez = (a, b, x) => { const v = clamp((x - a) / (b - a)); return v * v * (3 - 2 * v); }; let all = false;
+    $$('img[data-a]', Sc).forEach((m) => { m.src = new URL(m.dataset.a + V, BASE).href; m.loading = 'lazy'; });
+    let lq = null; new IntersectionObserver(([e]) => { const v = e.isIntersecting; if (v && !lq) lq = import('./water.js' + V).then(({ liquid }) => liquid(cv, { reduced: RM })).catch(() => null); lq?.then((l) => l?.open(v)); }, { rootMargin: '20% 0px' }).observe(Sc);
+    if (!RM) {
+      Sc.classList.add('live');
+      const fit = () => { const W = box.offsetWidth, H = box.offsetHeight; sl.forEach((s) => { const st = s.style; st.setProperty('--gw', W + 'px'); st.setProperty('--gh', H + 'px'); st.setProperty('--l', 7.5 - s.offsetLeft + box.offsetLeft * (s.offsetParent !== box) + 'px'); st.setProperty('--t', 7.5 - s.offsetTop + box.offsetTop * (s.offsetParent !== box) + 'px'); }); }; fit(); listen('resize', fit);
+      Sc.addEventListener('focusin', () => { all = true; ask(); }); Sc.addEventListener('focusout', () => { all = false; ask(); });
+      ticks.push(() => { if (!near(Sc) || innerWidth <= 900) return; const p = all ? 1 : prog(Sc), S = Sc.style; S.setProperty('--a', ez(-.12, .36, p).toFixed(4)); S.setProperty('--h', ez(.24, .4, p).toFixed(3)); S.setProperty('--j', ez(.34, .46, p).toFixed(3));
+        sl.forEach((s, i) => { const f = ez(.42 + i * .055, .60 + i * .055, p); s.style.setProperty('--f', f.toFixed(4)); s.style.setProperty('--z', Math.sin(f * Math.PI).toFixed(3)); }); });
+    }
   }
   const Sy = $('.oy');
   if (Sy && !RM) {

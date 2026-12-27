@@ -1,4 +1,4 @@
-"""Austin's story on Home. One pool, cut open, that fails and is then rebuilt as you scroll."""
+"""Austin's story on the About page. One pool, cut open, that fails and is then rebuilt as you scroll."""
 IN = 'M180 292V424Q180 452 210 452H396C500 452 540 640 640 640H776Q822 640 822 594V292Z'
 SH = 'M180 292V424Q180 452 210 452H396C500 452 540 640 640 640H776Q822 640 822 594V292'
 CRACK = 'M470 474l14 17l-9 13l19 12l-6 17l20 10l-7 18'
@@ -32,9 +32,9 @@ SVG = f'''<svg class="cut" viewBox="0 0 1000 860" role="img" aria-label="A pool 
 <g class="tag t3"><path d="M560 612L520 716"/><circle cx="560" cy="612" r="6"/><text x="520" y="742" text-anchor="middle">Steel, tied in one cage</text></g>
 <g class="tag t4"><path d="M166 420L112 520"/><circle cx="166" cy="420" r="6"/><text x="112" y="546" text-anchor="middle">New shell</text></g>
 </svg>'''
-STEPS = [('It started with repairs.', 'Austin Werner has been in the pool business since 1992. He was the lead licensed repair technician for one of the largest pool service companies in Houston.'),
+STEPS = [('It started with repairs.', 'Austin Werner was the lead licensed repair technician for one of the largest pool service companies in Houston.'),
  ('He saw how pools fail.', 'What cracked. What leaked. What homeowners wished someone had told them.'),
  ('Then a friend wanted one built right.', 'A childhood friend asked Austin to build the pool. After that, people started asking for his number.')]
 def story(pic):
     steps = ''.join(f'<div class="oyb"><h2>{h}</h2><p class="lead">{p}</p></div>' for h, p in STEPS)
-    return f'''<section class="oy" aria-label="Austin\u2019s story"><div class="pin"><div class="wrap"><div class="oyt">{steps}<div class="oyb"><h2>From our family to your backyard.</h2><p class="lead">Austin Custom Pools is family owned and operated. Austin designs with you, runs the crews and checks the work himself.</p><a class="btn b" href="about-us.html">Read Austin\u2019s story</a></div><div class="oyr" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div><div class="oyv">{SVG}<figure>{pic('family','Austin Werner with his family',1306,792,'(max-width:900px) 92vw,46vw')}</figure></div></div></div></section>'''
+    return f'''<section class="oy" aria-label="Austin\u2019s story"><div class="pin"><div class="wrap"><div class="oyt">{steps}<div class="oyb"><h2>From our family to your backyard.</h2><p class="lead">Austin Custom Pools is family owned and operated. Austin designs with you, runs the crews and checks the work himself.</p><a class="btn b" href="projects.html">See the pools he builds</a></div><div class="oyr" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div><div class="oyv">{SVG}<figure>{pic('family','Austin Werner with his family',1306,792,'(max-width:900px) 92vw,46vw')}</figure></div></div></div></section>'''
