@@ -3,7 +3,6 @@
 // The page is picked from the address (/remodel loads remodel.html). The attribute page="remodel" forces one.
 (() => {
   const BASE = 'https://becausemarketing2025.github.io/austin-custom-pools/';
-  const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review', 'google', 'social', 'presentation', 'projects', 'pool-school', 'design-your-pool'];
   const pages = new Map();
   // Wix's page framework (React) swallows clicks and typing inside the page until it has finished starting up, which can take many seconds.
   // This lets those events through to the site. From the element inwards, stopPropagation works as usual again.
@@ -25,12 +24,12 @@
     disconnectedCallback() { setTimeout(() => { if (this.isConnected) return; this.started = false; this.stop?.(); this.stop = null; if (this.fit) removeEventListener('resize', this.fit); }, 120); }
     // The page a visitor points at is fetched before they click. Always asks GitHub for the newest one.
     fetchPage(path) {
-      const slug = path.split('/').filter(Boolean).pop() || '', page = PAGES.includes(slug) ? slug : 'index', had = pages.get(page); if (had) return had;
-      const p = fetch(`${BASE}${page}.html`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }); pages.set(page, p); p.catch(() => pages.delete(page)); return p;
+      const slug = path.split('/').filter(Boolean).pop() || '', page = /^[\w-]+$/.test(slug) ? slug : 'index', had = pages.get(page); if (had) return had;
+      const p = fetch(`${BASE}${page}.html`, { cache: 'no-cache' }).then((r) => { if (r.status === 404 && page !== 'index') return this.fetchPage('/'); if (!r.ok) throw new Error(r.status); return r.text(); }); /* an unknown address shows Home */ pages.set(page, p); p.catch(() => pages.delete(page)); return p;
     }
     page() {
       const slug = this.getAttribute('page') || location.pathname.split('/').filter(Boolean).pop() || '';
-      return PAGES.includes(slug) ? slug : 'index';
+      return /^[\w-]+$/.test(slug) ? slug : 'index';
     }
     // The Wix editor draws custom elements in a sandboxed frame that stretches to its content, where screen-height sections
     // would grow forever. There the page gets its own scrolling frame. The address isn't known either, so set page="remodel" to see that page.
