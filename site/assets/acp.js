@@ -17,10 +17,10 @@ export function start(root, host = null) {
   // smooth wheel scrolling on desktop only; phones keep their own
   let lenis = null;
   if (!RM && matchMedia('(pointer:fine)').matches) {
-    const s = document.createElement('script'); s.src = new URL('vendor/lenis.min.js', BASE); s.onload = () => {
-      lenis = new window.Lenis({ lerp: .115, wheelMultiplier: .95, prevent: (n) => n.closest?.('.mega,.drawer,dialog') });
+    import('./vendor/lenis.mjs').then(({ default: Lenis }) => {
+      lenis = new Lenis({ lerp: .115, wheelMultiplier: .95, prevent: (n) => n.closest?.('.mega,.drawer,dialog') });
       const r = (t) => { lenis.raf(t); requestAnimationFrame(r); }; requestAnimationFrame(r);
-    }; document.head.append(s);
+    }).catch(() => {});
   }
   const go = (y) => (lenis ? lenis.scrollTo(y, { duration: 1.5 }) : scrollTo({ top: y, behavior: RM ? 'auto' : 'smooth' }));
   root.addEventListener('click', (e) => {

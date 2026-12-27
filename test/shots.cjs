@@ -1,6 +1,6 @@
 // node test/shots.cjs <page> <width> <height> <outprefix> <scroll,scroll,...|sel:...>
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');const http=require('http'),fs=require('fs'),path=require('path');
-const root=path.join(__dirname,'../site'),T={'.js':'text/javascript','.html':'text/html','.css':'text/css','.woff2':'font/woff2'};
+const root=path.join(__dirname,'../site'),T={'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.css':'text/css','.woff2':'font/woff2'};
 const s=http.createServer((q,r)=>{const f=path.join(root,decodeURI(q.url.split('?')[0]));if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0);
 const src=fs.readFileSync(path.join(__dirname,'../build.py'),'utf8');const pick=(u)=>{if(/a89db1032/.test(u))return'lake.jpg';if(/6c64548b|24ec0bdb|9501e63f|f56c1e10/.test(u))return'b.jpg';if(/bdc3a817|c6d1be11|03e22633|a14747b5/.test(u))return'a.jpg';let h=0;for(const c of u.match(/media\/([^/]+)/)[1])h=(h*31+c.charCodeAt(0))%35;return'g'+h+'.jpg'};
 (async()=>{const [pg,w,h,out,list]=process.argv.slice(2);const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});

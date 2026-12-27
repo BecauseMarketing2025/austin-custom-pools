@@ -1,5 +1,5 @@
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');const http=require('http'),fs=require('fs'),path=require('path');
-const root=path.join(__dirname,'../site'),T={'.js':'text/javascript','.html':'text/html','.css':'text/css'};
+const root=path.join(__dirname,'../site'),T={'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.css':'text/css'};
 const s=http.createServer((q,r)=>{const f=path.join(root,q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0);
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});const p=await b.newPage({viewport:{width:1440,height:820}});p.on('pageerror',e=>console.log('PAGEERR',e.message));
 await p.route(/wixstatic/,r=>/video/.test(r.request().url())?r.abort():r.fulfill({path:'/tmp/st/g'+(r.request().url().length%35)+'.jpg',contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'}}));
