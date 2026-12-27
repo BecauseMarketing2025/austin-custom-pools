@@ -38,20 +38,22 @@
       fit(); addEventListener('resize', fit);
     }
     async load() {
+      window.ACP_EMBED = true; // stops acp.js from starting itself when it is imported below
       const page = this.page();
       const res = await fetch(`${BASE}${page}.html`, { cache: 'no-cache' }); // always ask GitHub for the newest page
       if (!res.ok) throw new Error(res.status);
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
       const css = doc.querySelector('link[rel=stylesheet]').getAttribute('href'), js = doc.querySelector('script[type=module]').getAttribute('src');
       const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css });
-      const styled = new Promise((ok) => { link.onload = link.onerror = ok; }); document.head.append(link); await styled;
+      const styled = new Promise((ok) => { link.onload = link.onerror = ok; }); document.head.append(link);
+      const [{ start }] = await Promise.all([import(BASE + js), styled]); // both ready before anything shows, so a form can't be sent before its code is attached
       const root = document.importNode(doc.querySelector('.acp'), true);
       const rc = new URLSearchParams(location.search).get('rc'), q = rc ? `?rc=${encodeURIComponent(rc)}` : ''; // a Wix test site stays on the test site
       root.querySelectorAll('a[href]').forEach((a) => { // remodel.html becomes /remodel, so visitors move between real Wix pages
         const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1]) + q + (m[2] || ''));
       });
-      this.replaceChildren(root); window.ACP_EMBED = true; this.unbox();
-      (await import(BASE + js)).start(root, this);
+      this.replaceChildren(root); this.unbox();
+      start(root, this);
     }
   });
 })();
