@@ -5,10 +5,15 @@
   const BASE = 'https://becausemarketing2025.github.io/austin-custom-pools/';
   const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review', 'google', 'social', 'presentation', 'projects'];
   const pages = new Map();
+  // Wix's page framework (React) swallows clicks and typing inside the page until it has finished starting up, which can take many seconds.
+  // This lets those events through to the site. From the element inwards, stopPropagation works as usual again.
+  const HELD = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'change', 'submit', 'reset', 'focusin', 'focusout', 'toggle'];
+  const held = (e) => { if (e.target.closest?.('acp-site')) e.stopPropagation = () => {}; }, free = (e) => { delete e.stopPropagation; };
+  HELD.forEach((t) => addEventListener(t, held, { capture: true, passive: true }));
   if (customElements.get('acp-site')) return;
   customElements.define('acp-site', class extends HTMLElement {
     connectedCallback() {
-      if (this.started) return; this.started = true;
+      if (this.started) return; this.started = true; HELD.forEach((t) => this.addEventListener(t, free, { capture: true, passive: true }));
       if (location.hostname === 'static.parastorage.com') return this.preview();
       this.style.cssText += ';display:block;width:100%;height:auto;min-height:100vh;background:#061a2e';
       this.load().catch((e) => {

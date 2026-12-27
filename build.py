@@ -184,9 +184,9 @@ DECK = ('<div class="deck">'
  + '</div><div class="dk" role="group" aria-label="Slides"><button type="button" class="dp" aria-label="Previous slide">\u2190</button><span aria-live="polite"></span><button type="button" class="dn" aria-label="Next slide">\u2192</button><button type="button" class="df">Full screen</button></div>' + quote('mod4'))
 # ---- project stories. Each photo: key, alt, caption, focus from (x, y) to (x, y), zoom from and to, and where the ripple starts (all 0 to 1 of the photo)
 TALES = [
- ('h1','Four pools, up close.',[('aerial','A rectangular pool and spa in a lawn, straight down from a drone','Scroll to walk around them.',(.60,.47,.56,.46),(4.6,2.5),(.56,.46))]),
+ ('h1','Four pools, up close.',[('aerial','A rectangular pool and spa in a lawn, straight down from a drone','Scroll to walk around them.',(.50,.29,.50,.30),(5.2,3.3),(.50,.30))]),
  ('h2','A rectangle in the lawn',[
-  ('aerial','The whole pool and lawn from above','From above, you can see the spa sits on the long side, lined up with the walkway.',(.56,.46,.50,.45),(2.5,1.0),(.53,.45)),
+  ('aerial','The whole pool and lawn from above','From above, you can see the spa sits on the long side, lined up with the walkway.',(.50,.30,.50,.45),(3.3,1.0),(.53,.45)),
   ('lawn2','The pool from the side, with loungers and a covered patio behind','Two loungers sit right in the water, facing the length of the pool.',(.78,.74,.45,.60),(1.9,1.04),(.55,.70)),
   ('lawn3','Stepping pads leading across the grass to the spa','Stepping pads cross the grass and stop at the spa.',(.50,.80,.50,.58),(1.7,1.04),(.5,.66)),
   ('kitchen','A covered outdoor kitchen looking out at the pool','The covered kitchen looks straight out at the water.',(.40,.60,.62,.52),(1.04,1.55),(.75,.58))]),
