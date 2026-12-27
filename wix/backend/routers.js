@@ -5,7 +5,7 @@ import { fetch } from 'wix-fetch';
 
 const LIST = 'https://becausemarketing2025.github.io/austin-custom-pools/blog.json';
 const SITE = 'https://www.austincustompools.net/blog/';
-const PAGE = 'blog-page';
+const PAGE = 'Blog Article';
 const INDEX = {
   slug: '', title: 'Pool Blog: Cost, Permits and Care in Houston | Austin Custom Pools',
   description: 'Straight answers on pool cost, permits, timelines, clay soil, remodels and freeze protection for Houston homeowners, from Austin Custom Pools.',

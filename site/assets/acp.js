@@ -172,7 +172,7 @@ export function start(root, host = null) {
     const edge = (y, t, a) => Array.from({ length: N + 1 }, (_, i) => [i / N * 100, y + a * (Math.sin(i * .27 + t * 1.7) + .55 * Math.sin(i * .49 - t * 2.3))]);
     const draw = (now) => {
       raf = 0; const p = prog(Fd) * fl.length, t = now / 1000; let wave = null;
-      fl.forEach((f, i) => { if (!i) return; const k = clamp((p - i + .55) / .85); if (k <= 0 || k >= 1) { f.style.clipPath = k >= 1 ? 'none' : ''; return; } const e = 1 - (1 - k) ** 1.6, w = edge(106 - e * 112, t, 1.5); f.style.clipPath = `polygon(${w.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join()},100% 101%,0 101%)`; wave = w; });
+      fl.forEach((f, i) => { if (!i) return; const k = clamp((p - i + .55) / .85); if (k <= 0 || k >= 1) { f.style.clipPath = k >= 1 ? 'none' : ''; return; } const e = 1 - (1 - k) ** 1.6, w = edge(107 - e * 120, t, 1.5); f.style.clipPath = `polygon(${w.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join()},100% 101%,0 101%)`; wave = w; });
       const line = (w, d, g) => 'M' + w.map(([x, y]) => `${x.toFixed(2)} ${(y - g).toFixed(2)}`).join('L') + 'L' + [...w].reverse().map(([x, y], i) => `${x.toFixed(2)} ${(y + d + Math.sin(i * .35 + t * 2) * d * .4).toFixed(2)}`).join('L') + 'Z';
       wl[0].setAttribute('d', wave ? line(wave, 3.4, .2) : ''); wl[1].setAttribute('d', wave ? line(wave, .35, .2) : '');
       if (wave && on) raf = requestAnimationFrame(draw); // keep the surface moving while a story is part way up
