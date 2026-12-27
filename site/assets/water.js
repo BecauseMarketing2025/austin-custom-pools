@@ -360,3 +360,111 @@ export function lab(canvas, { reduced = false } = {}) {
   new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) kick(); }).observe(canvas); addEventListener('resize', kick, { passive: true });
   return { set(v) { Object.assign(to, v); kick(); } };
 }
+
+// lights(): the day and night section. One photo is relit in a shader, so nothing jumps: the sun goes down, the pool
+// lights come on under the water and the glow travels out, then the palms light from the ground up.
+// lights.webp holds the masks. Left half: water, sky, uplighting. Right half: the same water and uplighting, blurred.
+const NIGHT = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D uImg, uMask; uniform vec2 uRes, uFoc, uPan; uniform float uTime, uK, uSweep; uniform vec3 uA, uB; uniform vec4 uDrop[5];
+${CAUSTIC}
+float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float st(float a, float b){ return smoothstep(a, b, uK); }
+vec2 ground(vec2 u){ float z = .30/max(u.y-.40,.03); return vec2((u.x-.52)*z*1.5, z*1.35); } // the photo laid flat, so light and rings lie on the water
+void main(){
+  vec2 s = vec2(v.x, 1.-v.y); float ra = uRes.x/uRes.y; const float ia = 1.5;
+  vec2 sc = ra > ia ? vec2(1., ia/ra) : vec2(ra/ia, 1.); sc *= mix(1., .93, smoothstep(0.,1.,uK));
+  vec2 uv = clamp(uFoc, sc*.5, 1.-sc*.5) + (s-.5)*sc + uPan*(1.-sc)*.12; uv = clamp(uv, .001, .999);
+  vec3 m = texture(uMask, vec2(uv.x*.5, uv.y)).rgb, h = texture(uMask, vec2(.5+uv.x*.5, uv.y)).rgb; if(uv.x > .996) m = vec3(0.,m.g,0.);
+
+  vec2 gd = ground(uv), rg = vec2(0.); float rl = 0.;
+  for(int i=0;i<5;i++){ float t = uTime-uDrop[i].z; if(t < 0. || t > 3.) continue;
+    vec2 d = gd-uDrop[i].xy; float r = length(d)+1e-4, x = r-t*.55, k = exp(-x*x*90.)*exp(-t*1.3)*uDrop[i].w, w = sin(x*34.)*k; rg += d/r*w; rl += w; }
+  vec2 wob = vec2(sin(gd.y*26.+uTime*1.7+sin(gd.x*9.)), cos(gd.x*22.-uTime*1.3))*.0011 + rg*vec2(.012,.018);
+  vec3 c = texture(uImg, uv + wob*m.r).rgb; float L = dot(c, vec3(.30,.59,.11));
+
+  // day: the same yard with the lamps off and the sun up
+  float down = st(0.,.36);
+  vec3 plain = mix(c, L*vec3(1.0,.95,.88), m.b*.72);
+  vec3 day = pow(plain, vec3(.86))*vec3(1.12,1.08,1.0);
+  day = mix(day, mix(vec3(.33,.60,.86), vec3(.97,.98,1.), smoothstep(.42,.74,L)) + (1.-uv.y)*vec3(-.05,-.02,.02), m.g*.82);
+  float cd = caustic(gd*4.6 + rg*.5, uTime*.5);
+  vec3 dw = mix(vec3(.05,.36,.46), vec3(.72,.94,.96), smoothstep(.22,.86,L)) + cd*vec3(.16,.22,.22);
+  day = mix(day, dw, m.r);
+
+  // sunset passes over the yard, then night
+  float sun = down*(1.-st(.26,.52)), low = smoothstep(.02,.46,uv.y);
+  vec3 gold = plain*vec3(1.12,.84,.66); gold = mix(gold, mix(vec3(.30,.24,.46), vec3(1.0,.56,.26), low)*(.45+.75*L), m.g*.9);
+  gold = mix(gold, mix(vec3(.10,.17,.28), vec3(1.,.62,.36), smoothstep(.3,.85,L)), m.r*.8);
+  float cl = smoothstep(.40,.72,L);
+  vec3 nite = pow(plain, vec3(1.35))*vec3(.19,.27,.44);
+  vec3 ns = mix(vec3(.012,.034,.092), vec3(.085,.135,.235), low) + smoothstep(.30,.48,uv.y)*vec3(.13,.075,.07) + cl*vec3(.035,.055,.090);
+  vec2 sg = uv*vec2(210.,140.), id = floor(sg); float sh = hash(id);
+  float star = sh > .965 ? smoothstep(.32,0.,length(fract(sg)-.5-(vec2(hash(id+2.),hash(id+5.))-.5)*.4)) * (.55+.45*sin(uTime*(1.+sh*2.)+sh*90.)) * (.35+(sh-.965)*30.) : 0.;
+  ns += star*(1.-low*.85)*(1.-cl*.6)*st(.38,.7)*vec3(.75,.85,1.);
+  nite = mix(nite, ns, m.g); nite = mix(nite, vec3(.006,.030,.055)+pow(L,2.2)*vec3(.05,.09,.13), m.r);
+  vec3 col = mix(mix(day, gold, st(0.,.24)), nite, st(.20,.44));
+
+  // the pool lights: two lamps under the water. The glow runs out from them as a wave
+  float on = smoothstep(.40,.42,uK); on *= mix(step(.45, fract(sin(floor(uTime*24.))*91.7)), 1., smoothstep(.40,.455,uK));
+  vec2 l1 = ground(vec2(.55,.615)), l2 = ground(vec2(.80,.82)), ls = ground(vec2(.735,.585));
+  float d1 = length(gd-l1), d2 = length(gd-l2), dl = min(d1, d2*1.15);
+  float wv = (sin(gd.x*7.+uTime*3.)+sin(gd.y*9.-uTime*2.4))*.045;
+  float R = smoothstep(.42,.74,uK)*3.4, lit = smoothstep(R+.05, R-.32, dl+wv)*on, crest = exp(-pow((dl+wv-R)*5.5,2.))*on*(1.-st(.66,.76));
+  float sR = uSweep*3.6, sw = smoothstep(sR+.05, sR-.32, dl+wv), sc2 = exp(-pow((dl+wv-sR)*5.5,2.))*step(.001,uSweep)*(1.-smoothstep(.7,1.,uSweep));
+  float isSpa = smoothstep(.625,.635,uv.x)*(1.-smoothstep(.602,.612,uv.y)); lit = mix(lit, st(.60,.68)*on, isSpa);
+  vec3 lc = mix(uA, uB, sw);
+  float c1 = caustic(gd*4.4 + rg*.7, uTime*.55), c2 = caustic(gd*2.3+3. + rg*.4, uTime*.4);
+  float body = smoothstep(.24,.80,L), core = exp(-d1*d1*2.2) + exp(-d2*d2*9.)*.9;
+  vec3 w = lc*(.42+.72*body) + mix(lc, vec3(1.), .62)*(pow(body,3.)*.55 + c1*.42 + c2*.16) + mix(lc, vec3(1.), .55)*core*.40;
+  col = mix(col, w, m.r*lit);
+  col += m.r*((crest+sc2)*mix(lc, vec3(1.), .5)*(.75+c1) + max(rl,0.)*mix(vec3(.6,.8,.9), lc+.3, lit)*.55);
+
+  // light spilling out of the water onto stone, rock and leaves
+  float reach = st(.46,.80)*on, air = exp(-pow(max(0.,length((uv-vec2(.60,.70))*vec2(1.,1.35))-.10)*3.4,2.));
+  float shim = .55+.9*caustic(uv*vec2(26.,30.)+vec2(0.,uTime*.12), uTime*.5);
+  col += (1.-m.r)*(1.-m.g)*reach*(h.r*1.9*shim + air*.30*shim)*lc*(.16+plain*1.25);
+  col += (1.-m.r)*m.g*reach*air*lc*.10 + reach*h.r*lc*.045;
+
+  // palms light from the ground up, nearest the water first
+  float turn = .60 + abs(uv.x-.56)*.36, base = uv.x < .30 && uv.y > .66 ? .92 : uv.x < .13 ? .72 : .57;
+  float climb = smoothstep(turn, turn+.17, uK)*1.25, up = smoothstep(climb, climb-.28, (base-uv.y)*1.75+.02)*step(.001,climb);
+  vec3 warm = pow(c, vec3(1.12))*vec3(1.40,1.12,.82);
+  col = mix(col, warm, m.b*up*.96); col += h.g*up*(1.-m.g)*(1.-m.r)*vec3(1.,.55,.22)*(.04+plain*.85) + h.g*up*vec3(1.,.5,.2)*.035;
+
+  // fireflies over the beds
+  for(int i=0;i<9;i++){ float f = float(i); vec2 q = vec2(.04+.92*hash(vec2(f,1.)), .52+.30*hash(vec2(f,2.))) + vec2(sin(uTime*.31+f*2.1), cos(uTime*.43+f*1.3))*vec2(.035,.028);
+    float dd = length((uv-q)*vec2(ia,1.)); col += st(.85,1.)*exp(-dd*dd*60000.)*(.5+.5*sin(uTime*1.6+f*4.))*vec3(1.,.86,.42)*1.1*(1.-m.r); }
+  col = mix(col, col*vec3(1.05,.95,.88)+vec3(.05,.02,.0), sun*.35);
+  o = vec4(col + (hash(v*uRes+fract(uTime))-.5)*.012, 1.);
+}`;
+export function lights(canvas, { src, mask, color = [.10, .30, 1], reduced = false, onready, onfail }) {
+  const s = setup(canvas, {}); if (!s) return null; const { gl, prog, size } = s;
+  let pr; try { pr = prog(NIGHT); } catch (e) { console.warn('lights', e); return null; }
+  const st = { k: 0, to: 0, vis: false, a: color, b: color, sweep: 0, x: 0, y: 0, px: 0, py: 0, hold: null, drops: [], show: false }; let tx = null, raf = 0, last = 0, t0 = performance.now(), hue = 0;
+  const load = (u) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); ok(t); }; i.onerror = no; i.src = u; });
+  Promise.all([load(src), load(mask)]).then((t) => { tx = t; onready?.(); kick(); }).catch(() => onfail?.());
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); }, foc = () => canvas.width / canvas.height < 1 ? [.62, .5] : [.5, .56];
+  const cam = () => { const ra = canvas.width / canvas.height, z = mix(1, .93, ss(0, 1, st.k)), c = ra > 1.5 ? [z, 1.5 / ra * z] : [ra / 1.5 * z, z], f = foc(); return { c, o: [0, 1].map((i) => lim(f[i], c[i] / 2, 1 - c[i] / 2)) }; };
+  function frame(now) {
+    raf = 0; if (!tx || !st.vis || !canvas.isConnected) { last = 0; return; } size(1.5);
+    const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now; const t = st.hold?.t ?? (now - t0) / 1000;
+    if (st.hold) { st.k = st.hold.k; st.sweep = st.hold.sweep || 0; } else if (reduced) st.k = st.to; else { st.k = st.to > st.k ? Math.min(st.to, st.k + dt / 6.2) : Math.max(st.to, st.k - dt / 2.6); }
+    if (st.show && st.k > .9 && st.sweep <= 0) next();
+    if (st.sweep > 0 && !st.hold) { st.sweep += dt / 1.7; if (reduced || st.sweep >= 1.05) { st.a = st.b; st.sweep = 0; } }
+    st.x += (st.px - st.x) * .05; st.y += (st.py - st.y) * .05;
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(pr.p); const u = pr.u;
+    tx.forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(u[i ? 'uMask' : 'uImg'], i); });
+    gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uFoc, ...foc()); gl.uniform2f(u.uPan, st.x, st.y); gl.uniform1f(u.uTime, t); gl.uniform1f(u.uK, st.k); gl.uniform1f(u.uSweep, st.sweep); gl.uniform3f(u.uA, ...st.a); gl.uniform3f(u.uB, ...(st.sweep > 0 ? st.b : st.a));
+    gl.uniform4fv(u['uDrop[0]'], Float32Array.from({ length: 20 }, (_, i) => st.drops[i >> 2]?.[i & 3] ?? (i % 4 === 2 ? -99 : 0)));
+    gl.drawArrays(gl.TRIANGLES, 0, 3); if (!reduced && !st.hold) kick();
+  }
+  const HUES = [[1, .16, .50], [.42, .20, 1], [.06, .85, .52], [.10, .30, 1]]; const next = () => { st.b = HUES[hue++ % HUES.length]; st.sweep = .001; };
+  const move = (e) => { const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height, n = performance.now(); if (e.pointerType === 'mouse') { st.px = x * 2 - 1; st.py = y * 2 - 1; } if (n - (move.n || 0) < (e.type === 'pointerdown' ? 0 : 130)) return; move.n = n;
+    const { c, o } = cam(), ux = o[0] + (x - .5) * c[0], uy = o[1] + (y - .5) * c[1], z = .30 / Math.max(uy - .40, .03); if (uy < .5) return; st.drops.unshift([(ux - .52) * z * 1.5, z * 1.35, (n - t0) / 1000, e.type === 'pointerdown' ? 1 : .35]); st.drops.length = Math.min(5, st.drops.length); };
+  const host = canvas.parentElement; if (!reduced) { host.addEventListener('pointermove', move, { passive: true }); host.addEventListener('pointerdown', move, { passive: true }); }
+  new IntersectionObserver(([e]) => { st.vis = e.isIntersecting; if (st.vis) { last = 0; kick(); } }).observe(canvas); addEventListener('resize', kick, { passive: true });
+  return { set on(v) { st.to = v ? 1 : 0; kick(); }, color(c) { if (st.sweep > 0) st.a = st.b; st.show = !c; if (c) { st.b = c; st.sweep = .001; } else next(); kick(); }, hold(h) { st.hold = h; kick(); }, get k() { return st.k; } };
+}

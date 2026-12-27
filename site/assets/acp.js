@@ -64,6 +64,17 @@ export function start(root, host = null) {
     const w = $$('.w', read);
     ticks.push((y, h) => { if (!near(read)) return; const b = read.getBoundingClientRect(), k = RM ? 1 : clamp((h * .82 - b.top) / (b.height + h * .28)); w.forEach((s, i) => s.style.setProperty('--o', clamp(k * (w.length + 8) - i, 0, 8) / 8)); });
   }
+  const Sy = $('.oy');
+  if (Sy && !RM) {
+    Sy.classList.add('live'); const cut = $('.cut', Sy), bs = $$('.oyb', Sy), tg = $$('.tag', cut), bar = $$('.oyr i', Sy), k = (a, b, x) => { const v = clamp((x - a) / (b - a)); return v * v * (3 - 2 * v); };
+    ticks.push(() => {
+      if (!near(Sy)) return; const p = prog(Sy), i = p < .2 ? 0 : p < .46 ? 1 : p < .8 ? 2 : 3, set = (n, v) => cut.style.setProperty(n, v.toFixed(3));
+      set('--c', k(.17, .33, p)); set('--r', k(.45, .66, p)); set('--w', k(.62, .77, p)); set('--l', k(.70, .79, p)); Sy.style.setProperty('--p4', k(.79, .93, p).toFixed(3));
+      bs.forEach((b, j) => { b.classList.toggle('on', j === i); b.classList.toggle('was', j < i); });
+      tg.forEach((t, j) => t.classList.toggle('on', j < 2 ? p > .27 + j * .04 && p < .45 : p > .52 + (j - 2) * .1 && p < .74));
+      [[0, .2], [.2, .46], [.46, .8], [.8, .96]].forEach(([a, b], j) => bar[j].style.setProperty('--f', clamp((p - a) / (b - a))));
+    });
+  }
   $$('.ph').forEach((e) => ticks.push(() => near(e) && e.style.setProperty('--y', clamp(-e.getBoundingClientRect().top / e.offsetHeight))));
 
   // ---- hero
@@ -134,7 +145,16 @@ export function start(root, host = null) {
   });
 
   // ---- light switch
-  $$('.night').forEach((n) => { const s = $('.sw', n), set = (v) => { n.classList.toggle('on', v); s.setAttribute('aria-pressed', v); }; let touched = false; s.onclick = () => { touched = true; set(!n.classList.contains('on')); }; new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); setTimeout(() => touched || set(true), 900); } }, { threshold: .55 }).observe(n); });
+  $$('.night').forEach((n) => {
+    const s = $('.sw', n), cv = $('canvas', n), led = $('.led', n), dots = $$('button', led); let touched = false, fx = null, timer = 0;
+    const set = (v) => { n.classList.toggle('on', v); s.setAttribute('aria-pressed', v); if (!fx) return; fx.on = v; clearTimeout(timer); if (v) timer = setTimeout(() => led.classList.add('on'), RM ? 0 : 4600); else led.classList.remove('on'); };
+    s.onclick = () => { touched = true; set(!n.classList.contains('on')); };
+    dots.forEach((b) => { b.onclick = () => { dots.forEach((x) => x.setAttribute('aria-pressed', x === b)); fx?.color(b.dataset.c ? b.dataset.c.split(',').map(Number) : null); }; });
+    const load = new Promise((ok) => { new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); import('./water.js' + V).then(({ lights }) => {
+      fx = lights(cv, { src: innerWidth < 760 ? cv.dataset.m : cv.dataset.src, mask: new URL('lights.webp' + V, import.meta.url).href, reduced: RM, onready: () => { cv.classList.add('on'); led.hidden = false; if (n.classList.contains('on')) set(true); ok(); }, onfail: () => { fx = null; ok(); } });
+      window.__acpLights = fx; if (!fx) ok(); }).catch(ok); }, { rootMargin: '90% 0px' }).observe(n); });
+    new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); load.then(() => setTimeout(() => touched || set(true), 1100)); } }, { threshold: .55 }).observe(n);
+  });
 
   // ---- reviews
   $$('.revs').forEach((e) => { const q = $$('blockquote', e); let i = 0; const s = (d) => { q[i].classList.remove('on'); i = (i + d + q.length) % q.length; q[i].classList.add('on'); }; const [a, b] = $$('.ar button', e); a.onclick = () => s(-1); b.onclick = () => s(1); });
