@@ -4,8 +4,8 @@ const V = new URL(import.meta.url).search;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
-// Returns stop(), which takes everything down again. In Wix the pages change without a reload, so nothing may stay behind.
-export function start(root, host = null, hash = location.hash) {
+// Returns stop(), which takes everything down again. Used when the element is removed.
+export function start(root, host = null) {
   const bye = new AbortController(), off = [], listen = (t, f, o = {}) => window.addEventListener(t, f, { signal: bye.signal, ...o });
   const $ = (s, e = root) => e.querySelector(s), $$ = (s, e = root) => [...e.querySelectorAll(s)];
   root.classList.add('js');
@@ -39,7 +39,7 @@ export function start(root, host = null, hash = location.hash) {
     hd.classList.toggle('open', !!id || drawer.classList.contains('on'));
   };
   // the phone menu fills with water; the shader loads on the first touch of the button
-  let liq = null, wet = null; const wade = () => (wet ||= import('./water.js' + V).then(({ liquid }) => { liq = liquid($('canvas', drawer), { reduced: RM }); if (liq) drawer.classList.add('wet'); }).catch(() => {}));
+  let liq = null, wading = null; const wade = () => (wading ||= import('./water.js' + V).then(({ liquid }) => { liq = liquid($('canvas', drawer), { reduced: RM }); if (liq) drawer.classList.add('wet'); }).catch(() => {}));
   burger.addEventListener('pointerdown', wade, { passive: true }); if (matchMedia('(max-width:1100px)').matches) setTimeout(wade, 2500);
   const menu = (v) => { wade().then(() => liq?.open(drawer.classList.contains('on'))); drawer.classList.toggle('on', v); hd.classList.toggle('dip', v); burger.setAttribute('aria-expanded', v); hd.classList.toggle('open', v); document.documentElement.style.overflow = v ? 'hidden' : ''; };
   const closeAll = () => { show(null); if (drawer.classList.contains('on')) menu(false); };
@@ -174,21 +174,19 @@ export function start(root, host = null, hash = location.hash) {
   }
   $$('[data-dialog]').forEach((b) => { b.onclick = () => $('#' + b.dataset.dialog).showModal(); });
 
-  // ---- water between the pages. In Wix the page code moves to the next page without a reload; elsewhere the browser does.
+  // ---- water between the pages. Each page is a real page load in Wix, so the wave covers this one and the next one opens it again.
   const sea = () => import('./water.js' + V).then(({ wash }) => { const w = wash(RM); w.logo($('.hd .logo img')?.src); return w; }), here = location.pathname;
   const early = (e) => { const a = e.target.closest?.('a[href]'); if (a && host?.fetchPage && a.origin === location.origin && a.pathname !== here && !a.target) host.fetchPage(a.pathname); };
   root.addEventListener('pointerover', early, { passive: true }); root.addEventListener('pointerdown', early, { passive: true });
-  listen('click', async (e) => { // caught at the window, because Wix also acts on links it sees and would reload the page
+  if (HTMLScriptElement.supports?.('speculationrules') && !$('script[type=speculationrules]', document)) document.head.append(Object.assign(document.createElement('script'), { type: 'speculationrules', textContent: '{"prefetch":[{"source":"document","where":{"selector_matches":".acp a[href]:not([target])"},"eagerness":"moderate"}]}' })); // the browser fetches a page when you point at its link
+  listen('click', async (e) => { // caught at the window, because Wix also acts on links it sees
     const a = e.target.closest?.('a[href]'); if (!a || !root.contains(a) || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || !/^http/.test(a.protocol) || RM) return;
     if (a.pathname === here) { if (!a.hash) { e.preventDefault(); e.stopImmediatePropagation(); closeAll(); go(0); } return; }
-    e.preventDefault(); e.stopImmediatePropagation(); const url = a.href, inWix = host?.hasAttribute('nav');
-    try { await (await sea()).cover(e.detail ? e.clientX / innerWidth : .5, e.detail ? e.clientY / innerHeight : .5); } catch {}
-    const leave = () => { try { sessionStorage.acpWet = '1'; } catch {} location.href = url; }; if (!inWix) return leave();
-    window.__acpNext = { path: a.pathname, hash: a.hash }; host.dispatchEvent(new CustomEvent('acp-nav', { detail: { to: a.pathname + a.search } })); setTimeout(() => { if (!bye.signal.aborted) leave(); }, 3500);
+    e.preventDefault(); e.stopImmediatePropagation(); const url = a.href;
+    try { await (await sea()).cover(e.detail ? e.clientX / innerWidth : .5, e.detail ? e.clientY / innerHeight : .5); sessionStorage.acpWet = Date.now(); } catch {} location.href = url;
   }, { capture: true });
-  listen('popstate', () => { if (host?.hasAttribute('nav') && location.pathname !== here && !RM) sea().then((w) => { if (!bye.signal.aborted) w.fill(); }).catch(() => {}); });
-  let wetIn = !!window.__acpWash?.on; try { wetIn ||= !!sessionStorage.acpWet; sessionStorage.removeItem('acpWet'); } catch {}
-  if (wetIn) sea().then(async (w) => { w.fill(); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1400))]); setTimeout(() => w.open(), 120); }).catch(() => {});
+  let wet = 0; try { wet = +sessionStorage.acpWet || 0; sessionStorage.removeItem('acpWet'); } catch {}
+  const seen = () => { root.style.visibility = ''; }; if (Date.now() - wet < 15000) { root.style.visibility = 'hidden'; setTimeout(seen, 2500); sea().then(async (w) => { w.fill(); requestAnimationFrame(() => requestAnimationFrame(seen)); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1200))]); setTimeout(() => w.open(), 160); }).catch(seen); }
 
   // ---- quote form. In Wix the lead goes to the page code; it only says "sent" once Wix confirms it.
   $$('.form').forEach((f) => {
@@ -218,8 +216,8 @@ export function start(root, host = null, hash = location.hash) {
       } else if (parent !== window) { addEventListener('message', on); parent.postMessage({ type: 'acp-lead', id, lead }, '*'); } else done('preview');
     });
   }
-  tick(); listen('load', ask); if (hash.length > 1) { const t = $(hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
-  return () => { // the next page is already on its way
+  tick(); listen('load', ask); if (location.hash.length > 1) { const t = $(location.hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
+  return () => { // the element left the page
     bye.abort(); off.forEach((f) => f()); io.disconnect(); if (open || drawer.classList.contains('on')) closeAll(); if (window.__acpBuild) { window.__acpBuild.live = false; window.__acpBuild = null; } $$('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
     setTimeout(() => $$('canvas').forEach((c) => c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()), 300);
   };

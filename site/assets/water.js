@@ -224,10 +224,11 @@ export function liquid(canvas, { reduced = false } = {}) {
   return { open(v) { from = fill; to = v ? 1 : 0; t0 = performance.now(); if (v) drops.forEach((d) => { d[2] = -9; }); if (!raf) raf = requestAnimationFrame(frame); } };
 }
 
-// ---- wash(): the water between pages. A wave runs out from the tap and covers the screen, then opens like a ripple on the next page.
+// ---- wash(): the water between pages. A wave runs out from the tap and covers the screen, then sinks to the site's own dark blue.
+// The next page loads on that same blue, so there is no flash. There the water lights up again and opens like a ripple.
 const WASH = `#version 300 es
 precision highp float; in vec2 v; out vec4 o;
-uniform vec2 uRes, uO; uniform float uTime, uIn, uOut;
+uniform vec2 uRes, uO; uniform float uTime, uIn, uOut, uDeep;
 ${CAUSTIC}
 float wob(vec2 d, float t, float r){ float a = atan(d.y,d.x); return (sin(a*3.+t*2.1)*.020 + sin(a*7.-t*2.7)*.009 + sin(a*13.+t*3.3)*.004)*smoothstep(.05,.8,r); }
 void main(){
@@ -240,6 +241,7 @@ void main(){
   vec2 sw = vec2(sin(q.y*5.+uTime*.9), cos(q.x*6.-uTime*.8))*.03;
   float c1 = caustic((q+sw+bend)*6.6, uTime*.6), c2 = caustic((q*1.7-sw+bend)*6.6+2., uTime*.42), dep = smoothstep(0.,1.,v.y);
   vec3 col = mix(vec3(.014,.115,.200), vec3(.022,.275,.390), dep) + (c1*.28+c2*.10)*vec3(.50,.95,1.) + lip*vec3(.60,.92,1.)*(.35+.65*c1)*.8;
+  col = mix(col, vec3(.0235,.102,.1804), uDeep);
   float ahead = 0.; for(int i=1;i<4;i++){ float k = e - float(i)*.055; ahead += exp(-k*k/.00006)*(.34-.09*float(i)); }  // thin rings ahead of the wave, and left in the hole
   for(int i=1;i<4;i++){ float k = h - float(i)*.060; ahead += exp(-k*k/.00007)*(.34-.09*float(i))*step(.001,uOut); }
   ahead *= (1.-body)*smoothstep(0.,.1,uIn);
@@ -251,26 +253,28 @@ export function wash(reduced = false) {
   box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;visibility:hidden;pointer-events:none'; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
   lg.alt = ''; lg.style.cssText = 'position:absolute;left:50%;top:50%;width:min(230px,52vw);height:auto;translate:-50% -50%;opacity:0;transition:opacity .3s'; box.append(cv, lg); document.documentElement.append(box);
   const s = reduced ? null : setup(cv, { alpha: true, premultipliedAlpha: true }); let P = null; if (s) try { P = s.prog(WASH); } catch (e) { console.warn('water', e); }
-  let raf = 0, i0 = 0, o0 = 0, at = [.5, .5], cin = 0, full = null, guard, slow; const IN = 620, OUT = 950;
-  const plain = (v) => { box.style.transition = 'opacity .25s'; box.style.background = '#0b3a52'; box.style.opacity = v; };
+  let raf = 0, i0 = 0, o0 = 0, at = [.5, .5], cin = 0, full = null, guard, slow, leaving = false, deep = 0, last = 0; const IN = 620, OUT = 950;
+  const plain = (v) => { box.style.transition = 'opacity .25s'; box.style.background = '#061a2e'; box.style.opacity = v; };
   function frame(now) {
     raf = 0; s.size(1.25); const { gl } = s; if (!cin) cin = lim((now - i0) / IN, 0, 1); else if (i0) cin = Math.max(cin, lim((now - i0) / IN, 0, 1));
+    if (k1()) deep = lim(deep + (now - last) / (leaving ? 260 : -320), 0, 1); last = now;
     const k = cin, u = o0 ? lim((now - o0) / OUT, 0, 1) : 0;
     gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(P.p); gl.uniform2f(P.u.uRes, cv.width, cv.height); gl.uniform2f(P.u.uO, ...at); gl.uniform1f(P.u.uTime, now / 1000 % 600);
-    gl.uniform1f(P.u.uIn, k * k * (1.6 - .6 * k)); gl.uniform1f(P.u.uOut, u * u * (2.2 - 1.2 * u)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1f(P.u.uIn, k * k * (1.6 - .6 * k)); gl.uniform1f(P.u.uOut, u * u * (2.2 - 1.2 * u)); gl.uniform1f(P.u.uDeep, deep * deep * (3 - 2 * deep)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (k >= 1) { full?.(); full = null; } if (u >= 1) return hide(); raf = requestAnimationFrame(frame);
   }
+  const k1 = () => cin >= 1;
   const hide = () => { box.style.visibility = 'hidden'; api.on = false; cin = o0 = i0 = 0; clearTimeout(guard); };
   const begin = (instant) => {
     api.on = true; o0 = 0; box.style.visibility = 'visible'; clearTimeout(guard); clearTimeout(slow); guard = setTimeout(() => api.open(), 9000); // never leave someone under water
     slow = setTimeout(() => { if (lg.src) lg.style.opacity = 1; }, instant ? 250 : 750);
-    if (!P) { plain(1); setTimeout(() => { full?.(); full = null; }, 260); return; } cin = instant ? 1 : 0; i0 = instant ? 0 : performance.now(); if (!raf) raf = requestAnimationFrame(frame);
+    if (!P) { plain(1); setTimeout(() => { full?.(); full = null; }, 260); return; } cin = deep = instant ? 1 : 0; leaving = !instant; last = performance.now(); i0 = instant ? 0 : last; if (!raf) raf = requestAnimationFrame(frame);
   };
   const api = window.__acpWash = {
     on: false, logo(src) { if (src) lg.src = src; },
     cover(x = .5, y = .5) { if (api.on) return Promise.resolve(); at = [x, y]; return new Promise((ok) => { full = ok; begin(false); }); },
     fill() { if (!api.on) begin(true); },
-    open() { if (!api.on || o0) return; clearTimeout(slow); lg.style.opacity = 0; if (!P) { plain(0); setTimeout(hide, 280); o0 = 1; return; } cin = 1; o0 = performance.now(); if (!raf) raf = requestAnimationFrame(frame); },
+    open() { if (!api.on || o0) return; clearTimeout(slow); lg.style.opacity = 0; if (!P) { plain(0); setTimeout(hide, 280); o0 = 1; return; } cin = 1; leaving = false; o0 = performance.now(); if (!raf) raf = requestAnimationFrame(frame); },
   };
   addEventListener('pageshow', (e) => { if (e.persisted) api.open(); });
   return api;

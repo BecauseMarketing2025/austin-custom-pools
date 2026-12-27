@@ -21,7 +21,7 @@
         this.innerHTML = '<p style="padding:20vh 24px;color:#fff;font:18px/1.5 sans-serif;text-align:center">The page could not load. Please refresh, or call <a style="color:#f4b25f" href="tel:2813247200">281-324-7200</a>.</p>';
       });
     }
-    // Wix moves between pages without a reload and swaps this element. Moving it within a page also disconnects it for a moment, so check again.
+    // Moving the element within a page also disconnects it for a moment, so check again before taking it down.
     disconnectedCallback() { setTimeout(() => { if (this.isConnected) return; this.started = false; this.stop?.(); this.stop = null; if (this.fit) removeEventListener('resize', this.fit); }, 120); }
     // The page a visitor points at is fetched before they click. Always asks GitHub for the newest one.
     fetchPage(path) {
@@ -29,7 +29,7 @@
       const p = fetch(`${BASE}${page}.html`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }); pages.set(page, p); p.catch(() => pages.delete(page)); return p;
     }
     page() {
-      const slug = this.getAttribute('page') || (window.__acpNext?.path ?? location.pathname).split('/').filter(Boolean).pop() || '';
+      const slug = this.getAttribute('page') || location.pathname.split('/').filter(Boolean).pop() || '';
       return PAGES.includes(slug) ? slug : 'index';
     }
     // The Wix editor draws custom elements in a sandboxed frame that stretches to its content, where screen-height sections
@@ -53,7 +53,6 @@
     async load() {
       window.ACP_EMBED = true; // stops acp.js from starting itself when it is imported below
       const page = this.page();
-      const next = window.__acpNext; window.__acpNext = null; if (next) scrollTo({ top: 0, behavior: 'instant' });
       const doc = new DOMParser().parseFromString(await this.fetchPage(page), 'text/html');
       const css = doc.querySelector('link[rel=stylesheet]').getAttribute('href'), js = doc.querySelector('script[type=module]').getAttribute('src');
       const styled = document.querySelector(`link[href="${BASE + css}"]`) ? 0 : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css, onload: ok, onerror: ok })); });
@@ -64,7 +63,7 @@
         const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1]) + q + (m[2] || ''));
       });
       if (!this.isConnected) return; this.replaceChildren(root); this.unbox();
-      this.stop = start(root, this, next ? next.hash : location.hash);
+      this.stop = start(root, this);
     }
   });
 })();

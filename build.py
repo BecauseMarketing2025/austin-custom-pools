@@ -248,7 +248,7 @@ for name, (title, desc, body) in PAGES.items():
     can = 'https://www.austincustompools.net/' + ('' if name == 'index' else name)
     (OUT / f'{name}.html').write_text(f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><meta name="description" content="{html.escape(desc)}"><link rel="canonical" href="{can}"><meta property="og:title" content="{title}"><meta property="og:description" content="{html.escape(desc)}"><meta property="og:image" content="{url('lake',1200,630)}"><meta name="theme-color" content="#061a2e">
-<link rel="preconnect" href="https://static.wixstatic.com" crossorigin><link rel="stylesheet" href="assets/acp.css?v={v}"><style>body{{margin:0;background:#061a2e}}</style><script type="application/ld+json">{LD}</script><script>try{{if(sessionStorage.acpWet)document.documentElement.style.background='#0b3a52'}}catch(e){{}}</script></head>
+<link rel="preconnect" href="https://static.wixstatic.com" crossorigin><link rel="stylesheet" href="assets/acp.css?v={v}"><style>body{{margin:0;background:#061a2e}}</style><script type="application/ld+json">{LD}</script></head>
 <body><div class="acp">{header()}<main id="main">{body}</main>{footer()}</div><script type="module" src="assets/acp.js?v={v}"></script></body></html>''')
 (OUT / '.nojekyll').write_text('')
 print(len(PAGES), 'pages, version', v)
