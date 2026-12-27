@@ -1,0 +1,22 @@
+# Austin Custom Pools website
+
+`site/` is the website. GitHub Pages serves it, and the Wix site shows it, so a push to `main` updates the live design within a few minutes.
+
+| Path | What it is |
+| --- | --- |
+| `build.py` | All page content: copy, photos, reviews, menu, form. Edit this, then run `python3 build.py` |
+| `site/assets/acp.css`, `acp.js` | Design and behaviour |
+| `site/assets/hero.js` | The living-water hero and the dive (WebGL) |
+| `site/assets/build3d.js` | The 3D pool that builds as you scroll (three.js, all modelled in code) |
+| `site/embed/acp-site.js` | The `<acp-site>` custom element that runs these pages inside Wix |
+| `wix/` | Wix page code and backend code for the quote form |
+| `test/` | Browser checks used during development (Playwright) |
+
+`site/*.html` is generated. Do not edit it by hand.
+
+## Connecting a Wix page
+1. Add > Embed code > Custom element. Server URL `https://becausemarketing2025.github.io/austin-custom-pools/embed/acp-site.js`, tag name `acp-site`, ID `acpSite`, width 100%, height auto.
+2. Add `wix/page-code.js` as the page code and `wix/backend/leads.web.js` as the backend file. Create the `Leads` collection described in that file.
+3. Keep the page address the same as today (`/remodel`, `/process` and so on). The element loads the matching page.
+
+Photos and the film stay in the client's Wix media library. The quote form never says "sent" until Wix confirms it saved.

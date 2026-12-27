@@ -1,0 +1,168 @@
+// Austin Custom Pools: page behaviour. No framework. The two 3D pieces load only when they are needed.
+const BASE = new URL('.', import.meta.url);
+const V = new URL(import.meta.url).search;
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+
+export function start(root, host = null) {
+  const $ = (s, e = root) => e.querySelector(s), $$ = (s, e = root) => [...e.querySelectorAll(s)];
+  root.classList.add('js');
+  const ticks = []; let queued = false;
+  const tick = () => { queued = false; const y = scrollY, h = innerHeight; ticks.forEach((f) => f(y, h)); };
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
+  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask, { passive: true });
+  const prog = (el) => { const b = el.getBoundingClientRect(), d = b.height - innerHeight; return d > 0 ? clamp(-b.top / d) : 0; };
+  const near = (el, m = 200) => { const b = el.getBoundingClientRect(); return b.bottom > -m && b.top < innerHeight + m; };
+
+  // smooth wheel scrolling on desktop only; phones keep their own
+  let lenis = null;
+  if (!RM && matchMedia('(pointer:fine)').matches) {
+    const s = document.createElement('script'); s.src = new URL('vendor/lenis.min.js', BASE); s.onload = () => {
+      lenis = new window.Lenis({ lerp: .115, wheelMultiplier: .95, prevent: (n) => n.closest?.('.mega,.drawer,dialog') });
+      const r = (t) => { lenis.raf(t); requestAnimationFrame(r); }; requestAnimationFrame(r);
+    }; document.head.append(s);
+  }
+  const go = (y) => (lenis ? lenis.scrollTo(y, { duration: 1.5 }) : scrollTo({ top: y, behavior: RM ? 'auto' : 'smooth' }));
+  root.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]'); if (!a) return; const t = a.hash.length > 1 && $(a.hash); if (!t) return;
+    e.preventDefault(); closeAll(); go(t.getBoundingClientRect().top + scrollY - (t.dataset.off | 0)); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true });
+  });
+
+  // ---- header and mega menu
+  const hd = $('.hd'), drawer = $('.drawer'), burger = $('.burger'); let ly = 0, open = null, tm;
+  ticks.push((y) => { hd.classList.toggle('solid', y > 60); if (Math.abs(y - ly) > 6) { hd.classList.toggle('away', y > ly && y > innerHeight * .7); ly = y; } });
+  const show = (id) => {
+    clearTimeout(tm); open = id;
+    $$('.nav>button').forEach((b) => b.setAttribute('aria-expanded', b.dataset.m === id)); $$('.mega').forEach((m) => m.classList.toggle('on', m.id === 'm-' + id));
+    hd.classList.toggle('open', !!id || drawer.classList.contains('on'));
+  };
+  const menu = (v) => { drawer.classList.toggle('on', v); burger.setAttribute('aria-expanded', v); hd.classList.toggle('open', v); document.documentElement.style.overflow = v ? 'hidden' : ''; };
+  const closeAll = () => { show(null); if (drawer.classList.contains('on')) menu(false); };
+  const hover = matchMedia('(hover:hover)').matches;
+  $$('.nav>button').forEach((b) => {
+    b.onclick = (e) => show(open === b.dataset.m && !(hover && e.detail) ? null : b.dataset.m);
+    if (hover) b.onpointerenter = () => { clearTimeout(tm); tm = setTimeout(() => show(b.dataset.m), open ? 40 : 110); };
+  });
+  if (hover) { hd.onpointerleave = () => { clearTimeout(tm); tm = setTimeout(() => show(null), 260); }; hd.onpointerenter = () => open && clearTimeout(tm); $$('.nav>a').forEach((a) => { a.onpointerenter = () => show(null); }); }
+  hd.addEventListener('focusout', (e) => { if (open && e.relatedTarget && !hd.contains(e.relatedTarget)) show(null); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && (open || drawer.classList.contains('on'))) { const b = $(`.nav>button[data-m="${open}"]`) || burger; closeAll(); b.focus(); } });
+  burger.onclick = () => menu(!drawer.classList.contains('on'));
+  $$('.mega').forEach((m) => $$('.ml', m).forEach((a, i) => { const f = () => $$('.mv img', m).forEach((g, j) => g.classList.toggle('on', i === j)); a.onpointerenter = f; a.onfocus = f; }));
+
+  // ---- small things: rings on buttons, reveals, lit words
+  root.addEventListener('pointerenter', (e) => { const b = e.target.classList?.contains('btn') && e.target; if (!b || RM) return; const r = b.getBoundingClientRect(), i = document.createElement('i'); i.style.left = e.clientX - r.left + 'px'; i.style.top = e.clientY - r.top + 'px'; b.append(i); setTimeout(() => i.remove(), 820); }, true);
+  const io = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -9% 0px' });
+  $$('.rv,.wipe').forEach((e) => io.observe(e));
+  const read = $('.read');
+  if (read) {
+    $$('p', read).forEach((p) => { p.innerHTML = p.textContent.split(' ').map((w) => `<span class="w">${w}</span>`).join(' '); });
+    const w = $$('.w', read);
+    ticks.push((y, h) => { if (!near(read)) return; const b = read.getBoundingClientRect(), k = RM ? 1 : clamp((h * .82 - b.top) / (b.height + h * .28)); w.forEach((s, i) => s.style.setProperty('--o', clamp(k * (w.length + 8) - i, 0, 8) / 8)); });
+  }
+  $$('.ph').forEach((e) => ticks.push(() => near(e) && e.style.setProperty('--y', clamp(-e.getBoundingClientRect().top / e.offsetHeight))));
+
+  // ---- hero
+  const H = $('.hero');
+  if (H) {
+    let fx = null; const tx = $('.tx', H), cue = $('.cue', H), cv = $('canvas', H), im = $('.pin>img', H);
+    import('./hero.js' + V).then(({ hero }) => { fx = hero(cv, { ...JSON.parse(cv.dataset.o), src: innerWidth < 760 ? cv.dataset.s : cv.dataset.l, reduced: RM }); ask(); });
+    ticks.push(() => {
+      if (!near(H)) return; const p = RM ? 0 : prog(H); if (fx) fx.dive = p; else im.style.opacity = 1 - clamp((p - .5) * 2.2);
+      const k = clamp(p / .42); tx.style.transform = `translateY(${-k * 16}svh)`; tx.style.opacity = 1 - clamp((k - .35) / .6); tx.style.visibility = k >= 1 ? 'hidden' : ''; cue.style.opacity = 1 - k * 4;
+    });
+  }
+
+  // ---- film
+  const F = $('.film');
+  if (F) {
+    const v = $('video', F); new IntersectionObserver(([e]) => { if (e.isIntersecting) { if (!v.src) { v.src = innerWidth < 760 ? v.dataset.s : v.dataset.l; v.onloadedmetadata = () => { v.currentTime = 1.6; }; } if (!RM) v.play().catch(() => {}); } else v.pause(); }, { rootMargin: '60% 0px' }).observe(F);
+    v.ontimeupdate = () => { if (v.currentTime > 21.2) v.currentTime = 1.6; }; // the first and last second are a logo card
+    ticks.push(() => { if (!near(F)) return; const b = F.getBoundingClientRect(), p = clamp((innerHeight * .35 - b.top) / (b.height - innerHeight * .9)); F.style.setProperty('--p', clamp(p / .68)); F.style.setProperty('--q', clamp((p - .62) / .2)); });
+  }
+
+  // ---- the build
+  const B = $('.build');
+  if (B) {
+    let S = null, loading = false, cur = -1; const beats = $$('.beat', B), rail = $$('.rail button', B), cv = $('canvas', B), n = beats.length;
+    const load = () => { if (loading) return; loading = true; import('./build3d.js' + V).then((m) => { S = m.build(cv); window.__acpBuild = S; ask(); }).catch((e) => console.warn('3D build not available', e)); };
+    ticks.push(() => {
+      if (!near(B, innerHeight * 1.5)) { if (S) S.live = false; return; } load();
+      const p = prog(B), P = clamp(p * 1.03 * n, 0, n), i = Math.min(n - 1, Math.floor(P));
+      if (S) { S.live = near(B, 0); S.p = P; }
+      if (i !== cur) { cur = i; beats.forEach((b, j) => { b.classList.toggle('on', j === i); b.classList.toggle('was', j < i); }); rail.forEach((r, j) => r.setAttribute('aria-current', j === i ? 'step' : 'false')); }
+      rail.forEach((r, j) => r.style.setProperty('--f', clamp(P - j)));
+    });
+    rail.forEach((r, j) => { r.onclick = () => go(B.offsetTop + absTop(B.offsetParent) + (B.offsetHeight - innerHeight) * ((j + .82) / n / 1.03)); });
+  }
+  function absTop(e) { return e ? e.getBoundingClientRect().top + scrollY : 0; }
+
+  // ---- projects slide sideways as you scroll (a swipe row on phones)
+  const J = $('.proj');
+  if (J) {
+    const t = $('.track', J), cards = $$('.card', J); let over = 0;
+    const fit = () => { over = innerWidth > 900 ? Math.max(0, t.scrollWidth - root.clientWidth) : 0; J.style.height = over ? `calc(100svh + ${over}px)` : ''; }; fit(); addEventListener('resize', fit); setTimeout(fit, 900);
+    ticks.push(() => { if (!over || !near(J)) return; t.style.transform = `translate3d(${-over * prog(J)}px,0,0)`; cards.forEach((c) => { const b = c.getBoundingClientRect(); c.style.setProperty('--x', clamp((b.left + b.width / 2) / innerWidth * 2 - 1, -1, 1)); }); });
+  }
+
+  // ---- before and after
+  $$('.cmp').forEach((c) => {
+    const r = $('input', c); r.oninput = () => c.style.setProperty('--c', r.value + '%');
+    const im = $$('img', c); $$('button', c.parentElement).forEach((b, i, all) => { b.onclick = () => { all.forEach((x) => x.setAttribute('aria-pressed', x === b)); im[0].src = b.dataset.b; im[1].src = b.dataset.a; r.value = 50; r.oninput(); }; });
+    if (!RM) new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); const t0 = performance.now(); let stop = false; r.addEventListener('pointerdown', () => { stop = true; }); const f = (t) => { const k = (t - t0) / 2200; if (stop) return; c.style.setProperty('--c', 50 + Math.sin(k * Math.PI * 2) * 26 * (1 - k) + '%'); if (k < 1) requestAnimationFrame(f); else c.style.setProperty('--c', '50%'); }; requestAnimationFrame(f); }, { threshold: .6 }).observe(c);
+  });
+
+  // ---- light switch
+  $$('.night').forEach((n) => { const s = $('.sw', n), set = (v) => { n.classList.toggle('on', v); s.setAttribute('aria-pressed', v); }; let touched = false; s.onclick = () => { touched = true; set(!n.classList.contains('on')); }; new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); setTimeout(() => touched || set(true), 900); } }, { threshold: .55 }).observe(n); });
+
+  // ---- reviews
+  $$('.revs').forEach((e) => { const q = $$('blockquote', e); let i = 0; const s = (d) => { q[i].classList.remove('on'); i = (i + d + q.length) % q.length; q[i].classList.add('on'); }; const [a, b] = $$('.ar button', e); a.onclick = () => s(-1); b.onclick = () => s(1); });
+
+  // ---- loan calculator
+  $$('.calc').forEach((c) => {
+    const [amt, yr, rt] = $$('.rg', c), o = $$('output', c), pay = $('.pay b', c), usd = (n) => '$' + Math.round(n).toLocaleString('en-US');
+    const f = () => { [amt, yr, rt].forEach((r) => r.style.setProperty('--v', (r.value - r.min) / (r.max - r.min) * 100 + '%')); const i = rt.value / 1200, n = yr.value * 12; o[0].value = usd(amt.value); o[1].value = yr.value + ' years'; o[2].value = (+rt.value).toFixed(2) + '%'; pay.textContent = usd(i ? amt.value * i / (1 - Math.pow(1 + i, -n)) : amt.value / n); };
+    [amt, yr, rt].forEach((r) => { r.oninput = f; }); f();
+  });
+
+  // ---- photo viewer
+  const lb = $('.lb'), shots = $$('[data-full]');
+  if (shots.length) {
+    const im = $('img', lb); let i = 0, back;
+    const s = (n) => { i = (n + shots.length) % shots.length; im.src = shots[i].dataset.full; im.alt = shots[i].dataset.alt || ''; };
+    shots.forEach((b, n) => { b.onclick = () => { back = b; s(n); lb.hidden = false; $('.x', lb).focus(); lenis?.stop(); }; });
+    const x = () => { lb.hidden = true; back?.focus(); lenis?.start(); }; $('.x', lb).onclick = x; $('.pv', lb).onclick = () => s(i - 1); $('.nxr', lb).onclick = () => s(i + 1); lb.onclick = (e) => { if (e.target === lb) x(); };
+    addEventListener('keydown', (e) => { if (lb.hidden) return; if (e.key === 'Escape') x(); if (e.key === 'ArrowLeft') s(i - 1); if (e.key === 'ArrowRight') s(i + 1); if (e.key === 'Tab') { const b = $$('button', lb), k = b.indexOf(document.activeElement); e.preventDefault(); b[(k + (e.shiftKey ? 2 : 1)) % 3].focus(); } });
+  }
+  $$('[data-dialog]').forEach((b) => { b.onclick = () => $('#' + b.dataset.dialog).showModal(); });
+
+  // ---- quote form. In Wix the lead goes to the page code; it only says "sent" once Wix confirms it.
+  $$('.form').forEach((f) => {
+    const st = $$('fieldset', f), nx = $('.next', f), bk = $('.bk', f), msg = $('.msg', f); let i = 0;
+    const s = (n) => { i = n; st.forEach((x, j) => { x.hidden = j !== i; }); bk.hidden = !i; nx.textContent = i === st.length - 1 ? 'Get my free quote' : 'Next'; msg.textContent = ''; };
+    const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('bad', !!bad); };
+    bk.onclick = () => s(i - 1); s(0);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      if (i < st.length - 1) { if (!i && !f.elements.project.value) return say('Pick one to continue.', true); s(i + 1); $('input,textarea', st[i]).focus({ preventScroll: true }); return; }
+      const bad = $$('input,textarea', st[i]).find((x) => !x.checkValidity()); if (bad) { bad.focus(); return say(bad.type === 'email' ? 'Check the email address.' : 'Fill in your name, email and phone so we can reach you.', true); }
+      const d = new FormData(f); if (d.get('website')) return; // honeypot
+      const lead = { project: d.get('project'), features: d.getAll('features').join(', '), firstName: d.get('firstName').trim(), lastName: d.get('lastName').trim(), email: d.get('email').trim(), phone: d.get('phone').trim(), message: d.get('message').trim(), page: location.pathname };
+      nx.disabled = true; say('Sending\u2026'); const r = await send(lead); nx.disabled = false;
+      if (r === 'ok') { f.innerHTML = '<h3 tabindex="-1">Got it. We\u2019ll be in touch within 24 hours.</h3><p style="margin-top:12px">If you\u2019d rather talk now, call <a class="tl" href="tel:2813247200">281-324-7200</a>.</p>'; $('h3', f).focus(); }
+      else say(r === 'preview' ? 'This is a preview, so nothing was sent. The form goes live with the Wix site.' : 'That didn\u2019t go through. Please call 281-324-7200 and we\u2019ll take it from there.', r !== 'preview');
+    };
+  });
+  function send(lead) {
+    return new Promise((ok) => {
+      const id = Math.random().toString(36).slice(2); const t = setTimeout(() => done('error'), 15000); let mo;
+      const done = (r) => { clearTimeout(t); mo?.disconnect(); removeEventListener('message', on); ok(r); };
+      const on = (e) => { if (e.source === parent && e.data?.type === 'acp-lead-result' && e.data.id === id) done(e.data.ok ? 'ok' : 'error'); };
+      if (host) { // custom element inside Wix
+        mo = new MutationObserver(() => { try { const r = JSON.parse(host.getAttribute('lead-result')); if (r.id === id) done(r.ok ? 'ok' : 'error'); } catch {} }); mo.observe(host, { attributes: true, attributeFilter: ['lead-result'] });
+        host.dispatchEvent(new CustomEvent('acp-lead', { detail: { id, lead } }));
+      } else if (parent !== window) { addEventListener('message', on); parent.postMessage({ type: 'acp-lead', id, lead }, '*'); } else done('preview');
+    });
+  }
+  tick(); addEventListener('load', ask); if (location.hash) { const t = $(location.hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
+}
+if (!window.ACP_EMBED) { const r = document.querySelector('.acp'); if (r) start(r); }
