@@ -235,7 +235,7 @@ export function design(canvas, first, { reduced = false } = {}) {
   const ref = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), mrt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }); U.ref.value = ref.texture; U.mir.value = mrt.texture;
   let dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.6 : 1.6);
   function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h || (w === W0 && h === H0)) return; W0 = w; H0 = h; fitR(); }
-  function fitR() { R.setPixelRatio(dpr); R.setSize(W0, H0, false); const x = Math.round(W0 * dpr), y = Math.round(H0 * dpr); ref.setSize(Math.round(x * .7), Math.round(y * .7)); mrt.setSize(x >> 1, y >> 1); cam.aspect = W0 / H0; cam.updateProjectionMatrix(); }
+  function fitR() { dpr = Math.min(dpr, 2700 / W0); R.setPixelRatio(dpr); R.setSize(W0, H0, false); const x = Math.round(W0 * dpr), y = Math.round(H0 * dpr); ref.setSize(Math.round(x * .7), Math.round(y * .7)); mrt.setSize(x >> 1, y >> 1); cam.aspect = W0 / H0; cam.updateProjectionMatrix(); }
   function shoot(time) {
     const wide = W0 / H0, r = eye[2] * 25.5 * (wide < 1.5 ? 1 + (1.5 - wide) * .62 : 1), sway = reduced ? 0 : Math.sin(time * .16) * .035 * clamp(idle), a = eye[0] + sway, e = eye[1], tgt = new V3(lerp(.4, 0, e), lerp(1.25, -.1, clamp(e * .95)), lerp(-1.1, -.6, e));
     cam.position.set(tgt.x + Math.sin(a) * Math.cos(e) * r, tgt.y + Math.sin(e) * r, tgt.z + Math.cos(a) * Math.cos(e) * r); cam.up.set(0, 1, 0); cam.lookAt(tgt); if (pan || lift) cam.setViewOffset(W0, H0, pan * W0, lift * H0, W0, H0); else if (cam.view) cam.clearViewOffset(); cam.updateMatrixWorld();
@@ -263,8 +263,8 @@ export function design(canvas, first, { reduced = false } = {}) {
   let raf = 0, live = false, tl = 0, slow = 0, seen = 0, tm = 0;
   function loop(now) {
     raf = 0; if (!live) return; size(); const ms = now - tl; tl = now; const dt = Math.min(.05, ms / 1000); tm += dt; U.t.value = tm; idle += dt * .4;
-    const b = step(dt, tm); if (b || seen < 2) { R.shadowMap.needsUpdate = true; } seen++; const k = 1 - Math.exp(-dt * 5); eye = eye.map((e, i) => lerp(e, goal[i], reduced ? 1 : k)); pan = lerp(pan, panT, reduced ? 1 : k);
-    shoot(tm); render(); if (seen === 2) canvas.classList.add('on'); if (seen > 20 && ms < 200) { slow = slow * .95 + ms * .05; if (slow > 23 && dpr > .9) { dpr = Math.max(.9, dpr * .82); slow = 12; fitR(); } } // slower phones get a softer picture instead of a jerky one
+    const b = step(dt, tm); if (b || seen < 3) { R.shadowMap.needsUpdate = true; } seen++; const k = 1 - Math.exp(-dt * 5); eye = eye.map((e, i) => lerp(e, goal[i], reduced ? 1 : k)); pan = lerp(pan, panT, reduced ? 1 : k);
+    shoot(tm); if (seen === 1) for (const g of [...Object.values(spas), ...Object.values(F), ...fires, chairs, kit]) g.visible = true; /* draw everything once behind the cover, so nothing stutters the first time it is picked */ render(); if (seen === 3) canvas.classList.add('on'); if (seen > 20 && ms < 200) { slow = slow * .95 + ms * .05; if (slow > 23 && dpr > .9) { dpr = Math.max(.9, dpr * .82); slow = 12; fitR(); } } // slower phones get a softer picture instead of a jerky one
     raf = requestAnimationFrame(loop);
   }
   const ray = new T.Raycaster(), hitP = new T.Plane(new V3(0, 1, 0), -WL); let ti = 0;
