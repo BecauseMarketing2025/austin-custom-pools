@@ -178,14 +178,14 @@ export function start(root, host = null, hash = location.hash) {
   const sea = () => import('./water.js' + V).then(({ wash }) => { const w = wash(RM); w.logo($('.hd .logo img')?.src); return w; }), here = location.pathname;
   const early = (e) => { const a = e.target.closest?.('a[href]'); if (a && host?.fetchPage && a.origin === location.origin && a.pathname !== here && !a.target) host.fetchPage(a.pathname); };
   root.addEventListener('pointerover', early, { passive: true }); root.addEventListener('pointerdown', early, { passive: true });
-  root.addEventListener('click', async (e) => {
-    const a = e.target.closest('a[href]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || !/^http/.test(a.protocol) || RM) return;
-    if (a.pathname === here) { if (!a.hash) { e.preventDefault(); closeAll(); go(0); } return; }
-    e.preventDefault(); const url = a.href, inWix = host?.hasAttribute('nav');
+  listen('click', async (e) => { // caught at the window, because Wix also acts on links it sees and would reload the page
+    const a = e.target.closest?.('a[href]'); if (!a || !root.contains(a) || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || !/^http/.test(a.protocol) || RM) return;
+    if (a.pathname === here) { if (!a.hash) { e.preventDefault(); e.stopImmediatePropagation(); closeAll(); go(0); } return; }
+    e.preventDefault(); e.stopImmediatePropagation(); const url = a.href, inWix = host?.hasAttribute('nav');
     try { await (await sea()).cover(e.detail ? e.clientX / innerWidth : .5, e.detail ? e.clientY / innerHeight : .5); } catch {}
     const leave = () => { try { sessionStorage.acpWet = '1'; } catch {} location.href = url; }; if (!inWix) return leave();
     window.__acpNext = { path: a.pathname, hash: a.hash }; host.dispatchEvent(new CustomEvent('acp-nav', { detail: { to: a.pathname + a.search } })); setTimeout(() => { if (!bye.signal.aborted) leave(); }, 3500);
-  });
+  }, { capture: true });
   listen('popstate', () => { if (host?.hasAttribute('nav') && location.pathname !== here && !RM) sea().then((w) => { if (!bye.signal.aborted) w.fill(); }).catch(() => {}); });
   let wetIn = !!window.__acpWash?.on; try { wetIn ||= !!sessionStorage.acpWet; sessionStorage.removeItem('acpWet'); } catch {}
   if (wetIn) sea().then(async (w) => { w.fill(); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1400))]); setTimeout(() => w.open(), 120); }).catch(() => {});
