@@ -6,7 +6,7 @@
 .acp *,.acp *:before,.acp *:after{box-sizing:border-box}
 .acp :where(h1,h2,h3,h4,p,ul,ol,figure,blockquote,fieldset,dl,dd){margin:0;padding:0;border:0}
 .acp :where(ul,ol){list-style:none}
-.acp :where(img,video,canvas){display:block;max-width:100%}
+.acp :where(img,video,canvas){display:block;max-width:100%}.acp :where(img){height:auto}
 .acp :where(a){color:inherit;text-decoration:none}
 .acp :where(button){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .acp :focus-visible{outline:2px solid var(--ember);outline-offset:4px;border-radius:4px}
