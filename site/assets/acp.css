@@ -96,7 +96,7 @@
 .acp .build{height:1060svh;position:relative;background:radial-gradient(90% 60% at 70% 50%,rgba(38,96,132,.34),transparent) fixed,#061a2e}
 .acp .build .pin{position:sticky;top:0;height:100svh;min-height:540px;overflow:hidden}
 .acp .build canvas{position:absolute;inset:0;width:100%;height:100%}
-.acp .build .side{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:center;padding-top:var(--hh)}
+.acp .build .side{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:center;padding-top:var(--hh)}.acp .build .side.wrap{max-width:2300px}
 .acp .build h2{font-size:clamp(30px,3vw,50px);max-width:9em}
 .acp .beats{position:relative;margin-top:clamp(18px,4svh,46px);height:212px;max-width:400px}
 .acp .beat{position:absolute;inset:0;opacity:0;translate:0 26px;transition:opacity .4s,translate .6s var(--ease);visibility:hidden}
