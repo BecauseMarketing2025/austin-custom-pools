@@ -45,8 +45,9 @@
       const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css });
       const styled = new Promise((ok) => { link.onload = link.onerror = ok; }); document.head.append(link); await styled;
       const root = document.importNode(doc.querySelector('.acp'), true);
+      const rc = new URLSearchParams(location.search).get('rc'), q = rc ? `?rc=${encodeURIComponent(rc)}` : ''; // a Wix test site stays on the test site
       root.querySelectorAll('a[href]').forEach((a) => { // remodel.html becomes /remodel, so visitors move between real Wix pages
-        const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1]) + (m[2] || ''));
+        const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1]) + q + (m[2] || ''));
       });
       this.replaceChildren(root); window.ACP_EMBED = true; this.unbox();
       (await import(BASE + js)).start(root, this);
