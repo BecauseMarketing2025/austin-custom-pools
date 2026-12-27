@@ -190,7 +190,7 @@ export function start(root, host = null) {
   });
   // ---- article: a line of water fills beside the text as you read, and the contents list keeps your place
   const Ar = $('.ab');
-  if (Ar) { const g = $('.gg i'), hs = $$('h2[id]', Ar), ls = $$('.toc a'); let at = -2; ticks.push((y, h) => { const b = Ar.getBoundingClientRect(); g.style.setProperty('--rd', clamp((h * .6 - b.top) / b.height).toFixed(4)); let n = -1; hs.forEach((e, i) => { if (e.getBoundingClientRect().top < h * .35) n = i; }); if (n !== at) { at = n; ls.forEach((a, i) => (i === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); } }); }
+  if (Ar && $('.gg')) { const g = $('.gg i'), hs = $$('h2[id]', Ar), ls = $$('.toc a'); let at = -2; ticks.push((y, h) => { const b = Ar.getBoundingClientRect(); g.style.setProperty('--rd', clamp((h * .6 - b.top) / b.height).toFixed(4)); let n = -1; hs.forEach((e, i) => { if (e.getBoundingClientRect().top < h * .35) n = i; }); if (n !== at) { at = n; ls.forEach((a, i) => (i === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); } }); }
   const Vs = $('.vt'); // the winning column is a pool; each row lights up as it arrives
   if (Vs) { let on = false; const rows = $$('tbody tr', Vs); ticks.push((y, h) => { if (!near(Vs, h)) return; if (!on && innerWidth > 900) { on = true; tank(Vs, { green: 0, cloud: 0, pale: 0 }); } rows.forEach((r) => { if (r.getBoundingClientRect().top < h * .84) r.classList.add('in'); }); }); }
   const Td = $('.todo');

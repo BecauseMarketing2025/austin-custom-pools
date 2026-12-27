@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds site/*.html from the content below. Run: python3 build.py"""
 import hashlib, html, json, pathlib, re
+from html.parser import HTMLParser
 
 ROOT = pathlib.Path(__file__).parent
 OUT = ROOT / 'site'
@@ -47,7 +48,7 @@ FEATURES = [
 ]
 def mega():
     def ml(i, href, t, d): return f'<a class="ml" style="--i:{i}" href="{href}"><b>{t}</b><span>{d}</span>{ARW}</a>'
-    def view(ks): return '<div class="mv" aria-hidden="true">' + ''.join(f'<img src="{url(k,900,700)}" alt="" loading="lazy"' + (' class="on"' if i == 0 else '') + '>' for i, k in enumerate(ks)) + '</div>'
+    def view(ks): return '<div class="mv" aria-hidden="true">' + ''.join(f'<img src="{fit(k,900,700) if k == "family" else url(k,900,700)}" alt="" loading="lazy"' + (' class="on"' if i == 0 else '') + (' data-fit' if k == "family" else '') + '>' for i, k in enumerate(ks)) + '</div>'
     b = ml(0,'new-construction.html','New construction','A pool designed around your yard, from first sketch to first swim') + ml(1,'design-your-pool.html','Design your pool','Build it in 3D and see it change') + ml(2,'process.html','The process','Design, permits, nine build stages, then Pool School') + ml(3,'3d-designs.html','3D designs','Walk your backyard before a shovel goes in') + ml(4,'remodel.html','Pool remodels','Bring an old pool back, or start it over') + ml(5,'projects.html','Project stories','Four finished pools, up close')
     a = ml(0,'about-us.html','Austin\u2019s story','The repairman who became a builder') + ml(1,'testimonials.html','Testimonials','Homeowners, in their own words') + ml(2,'review.html','Review us','Already swimming? Tell us how we did') + ml(3,'social.html','Social','What custom pools are for, mostly dogs') + ml(4,'pool-school.html','Pool School','How to look after your pool') + ml(5,'blog.html','Blog','Cost, permits, clay soil and more')
     f = ''.join(f'<div class="mc" style="--i:{i}"><h3><a href="features.html#{n.lower()}">{n}</a></h3><ul>' + ''.join(f'<li>{x}</li>' for x in l[:6]) + '</ul></div>' for i, (n, _, _, l) in enumerate(FEATURES))
@@ -68,7 +69,7 @@ def quote(photo='blue'):
 <form class="form rv" style="--d:1" novalidate onsubmit="return false" aria-label="Get a free quote"><fieldset><legend>What are we building?</legend>{opts('project','radio',['A new pool','A remodel of my pool','A repair','I\u2019m not sure yet'])}</fieldset>
 <fieldset hidden><legend>Anything you already know you want?</legend>{opts('features','checkbox',['Spa','Tanning ledge','Infinity edge','Waterfall','Fire feature','Color lighting','Outdoor kitchen','Phone controls'],'c2')}</fieldset>
 <fieldset hidden><legend>Where should we send it?</legend>{FIELDS}</fieldset>
-<div class="nx"><button class="tl bk" type="button" hidden>Back</button><button class="btn a next" type="submit">Next</button></div><p class="msg" role="status"></p></form></div></section>'''
+<div class="nx"><button class="tl bk" type="button" hidden>Back</button><button class="btn a next" type="submit">Next</button></div><p class="msg" role="status"></p><p class="pvn">We only use your details to help with your pool. <a href="privacy.html">Privacy</a></p></form></div></section>'''
 def creds():
     def t(k, alt, cap, cls='', href=''):
         im = f'<span class="lg"><img src="{fit(k,520,520 if k=="pebble" else 320)}" alt="{alt}" loading="lazy"></span><span class="cp">{cap}</span>'
@@ -80,7 +81,7 @@ def footer():
 <div><h3>Build</h3><ul class="ft2"><li><a href="new-construction.html">New construction</a></li><li><a href="design-your-pool.html">Design your pool</a></li><li><a href="remodel.html">Remodels</a></li><li><a href="3d-designs.html">3D designs</a></li><li><a href="process.html">The process</a></li><li><a href="projects.html">Project stories</a></li></ul></div>
 <div><h3>Explore</h3><ul class="ft2"><li><a href="features.html">Features</a></li><li><a href="financing.html">Financing</a></li><li><a href="about-us.html">About</a></li><li><a href="testimonials.html">Testimonials</a></li><li><a href="pool-school.html">Pool School</a></li><li><a href="blog.html">Blog</a></li><li><a href="review.html">Review us</a></li><li><a href="social.html">Social</a></li><li><a href="presentation.html">Our presentation</a></li></ul></div>
 <div><h3>Contact</h3><ul class="ft2"><li><a href="tel:2813247200">281-324-7200</a></li><li><a href="mailto:info@austincustompools.net">info@austincustompools.net</a></li><li>PO Box 781, Huffman, TX 77336</li><li><a href="https://www.facebook.com/AustinCustomPoolsInc" target="_blank" rel="noopener">Facebook</a></li></ul></div></div>
-<div class="bot"><span>\u00a9 2026 Austin Custom Pools</span><a href="https://www.becausemarketing.net/" target="_blank" rel="noopener">Proudly created by Because Marketing</a></div></footer>
+<div class="bot"><span>\u00a9 2026 Austin Custom Pools. <a href="privacy.html">Privacy</a></span><a href="https://www.becausemarketing.net/" target="_blank" rel="noopener">Proudly created by Because Marketing</a></div></footer>
 <div class="lb" hidden role="dialog" aria-modal="true" aria-label="Photo"><img alt=""><button class="x" type="button" aria-label="Close">\u2715</button><button class="pv" type="button" aria-label="Previous photo">\u2190</button><button class="nxr" type="button" aria-label="Next photo">\u2192</button></div>'''
 
 BEATS = [('Layout','Your 3D design, engineering, permits and HOA are settled first. Then the pool gets drawn on the grass, full size.'),
@@ -309,7 +310,9 @@ SCHOOL = (ph('Pool School','How to keep your water clean, balanced and safe, all
 <section class="light"><div class="wrap pad"><h2 class="rv">The rules nobody skips.</h2><div class="rules"><div class="rv"><h3>Around chemicals</h3>{ul(['Never mix pool chemicals. Chlorine and acid together make toxic gas.','If the label says to dissolve it first, add the chemical to water, never water to the chemical.','Wear goggles and gloves, and open one container at a time, outdoors.','Read the label every time. Keep containers closed, dry and locked away from children.'])}</div><div class="rv" style="--d:1"><h3>Around kids</h3>{ul(['One adult watches the water and does nothing else. Trade off every so often.','Fence all four sides, at least four feet high, with a gate that closes and latches itself.','Don\u2019t use a pool or spa with a loose, broken or missing drain cover.','Learn CPR. If a child is missing, check the pool first.'])}</div></div>
 <div class="ask rv"><h3>Stuck? Call us.</h3><p>Austin spent years as a repair technician, so there isn\u2019t much he hasn\u2019t seen.</p><a class="btn b" href="tel:2813247200">Call 281-324-7200</a></div>
 <p class="fine src">Follow your product labels and equipment manuals first. Guidance here draws on the <a href="https://www.cdc.gov/healthy-swimming/about/home-pool-and-hot-tub-water-treatment-and-testing.html" target="_blank" rel="noopener">CDC</a>, <a href="https://pebbletec.com/customer-support/pool-care-instructions/" target="_blank" rel="noopener">Pebble Tec</a>, <a href="https://www.pentair.com/en-us/education-support/water-education-center/tropical-storm-pool-protection" target="_blank" rel="noopener">Pentair</a> and <a href="https://www.poolsafely.gov/" target="_blank" rel="noopener">Pool Safely</a>.</p></div></section>''' + quote('trav4'))
+PRIVACY = """<article class="art plain"><header><div class="wrap"><h1>Privacy</h1><p class="lead">What this website collects, why, and how to have it removed.</p></div></header><div class="light"><div class="wrap ag"><div class="ab"><h2 id="p-you">What you send us</h2><p>When you ask for a quote we receive what you type into the form: your name, email, phone number, what you\u2019d like built and anything you add about your yard. If you used Design your pool, your design comes with it. The offer page works the same way.</p><p>We use it to get back to you, prepare your quote and plan your project. We don\u2019t sell it or rent it to anyone.</p><h2 id="p-auto">What the website collects by itself</h2><p>Google Analytics tells us things like which pages people visit, roughly where they are and what kind of device they use. It relies on cookies. You can block it with <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google\u2019s opt-out tool</a> or in your browser\u2019s settings, and the website will still work.</p><p>Wix, which runs this website, uses its own cookies to keep it secure and working.</p><p>If you design a pool, your browser remembers it so that it\u2019s still there next time. We only see it if you send it to us.</p><h2 id="p-who">Who else handles it</h2><p>Your quote request is stored with Wix. Google handles the visitor statistics. Parts of the website\u2019s design load from GitHub, which can see the internet address of the device asking for them. If you apply for financing, you deal with the lender directly, under the lender\u2019s own privacy policy.</p><h2 id="p-ask">See it, fix it or have it deleted</h2><p>Email <a href="mailto:info@austincustompools.net">info@austincustompools.net</a> or call <a href="tel:2813247200">281-324-7200</a>. Tell us what you\u2019d like to see, change or remove, and we\u2019ll take care of it. We may need to keep records of finished work, such as contracts and warranties.</p><h2 id="p-kids">Children</h2><p>This website is for homeowners. We don\u2019t knowingly collect details from children under 13.</p><h2 id="p-new">Changes</h2><p>If this page changes, the date below will too.</p><p>Last updated December 27, 2026.<br>Austin Custom Pools, PO Box 781, Huffman, TX 77336</p></div></div></div></article>"""
 PAGES = {
+ 'privacy': ('Privacy | Austin Custom Pools', 'What the Austin Custom Pools website collects, why, and how to have it removed.', PRIVACY),
  'blog': ('Pool Blog: Cost, Permits and Care in Houston | Austin Custom Pools','Straight answers on pool cost, permits, timelines, clay soil, remodels and freeze protection for Houston homeowners, from Austin Custom Pools.',BLOG),
  **{'blog-' + p['slug']: (p['seo'], p['desc'], article(p)) for p in ARTICLES},
  'design-your-pool': ('Design Your Pool in 3D | Austin Custom Pools | Houston, TX','Pick a shape, water color, spa, waterfall, deck and lights and watch your pool change in 3D. Then send your design to Austin Custom Pools for a free quote.', dz() + quote('blue')),
@@ -349,6 +352,37 @@ for name, (title, desc, body) in PAGES.items():
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><meta name="description" content="{html.escape(desc)}"><link rel="canonical" href="{can}"><meta property="og:title" content="{title}"><meta property="og:description" content="{html.escape(desc)}"><meta property="og:image" content="{url(art['img'] if art else 'lake',1200,630)}"><meta name="theme-color" content="#061a2e">
 <link rel="preconnect" href="https://static.wixstatic.com" crossorigin><link rel="stylesheet" href="assets/acp.css?v={v}"><style>body{{margin:0;background:#061a2e}}</style><script type="application/ld+json">{LD}</script></head>
 <body><div class="acp">{header()}<main id="main">{body}</main>{footer()}</div><script type="module" src="assets/acp.js?v={v}"></script></body></html>''')
+# plain copies of each page's words, for search engines and AI crawlers that don't run JavaScript (wix/masterPage.js serves these)
+class Plain(HTMLParser):
+    KEEP = {'h1','h2','h3','h4','p','ul','ol','li','a','table','thead','tbody','tr','th','td','figure','figcaption','b','blockquote','footer','cite','article','section'}
+    SKIP = {'svg','canvas','style','form','button','label','select','video','noscript'}
+    def __init__(s): super().__init__(convert_charrefs=True); s.o = []; s.off = 0; s.ld = 0
+    def handle_starttag(s, t, a):
+        a = dict(a)
+        if t == 'script': s.ld = 1; s.o.append('<script type="application/ld+json">') if a.get('type') == 'application/ld+json' else None; s.ld = 2 if a.get('type') == 'application/ld+json' else 1; return
+        if t in s.SKIP: s.off += 1
+        if s.off: return
+        if t == 'img' and a.get('alt') and a.get('src'): s.o.append(f'<img src="{html.escape(a["src"])}" alt="{html.escape(a["alt"])}" width="300" loading="lazy">')
+        elif t == 'a':
+            h = a.get('href', '#'); m = re.match(r'^([\w-]+)\.html(#.*)?$', h)
+            if m: h = 'https://www.austincustompools.net/' + ('' if m[1] == 'index' else re.sub('^blog-', 'blog/', m[1])) + (m[2] or '')
+            s.o.append(f'<a href="{html.escape(h)}">')
+        elif t in s.KEEP: s.o.append(f'<{t}>')
+        elif t in ('div', 'span', 'br', 'u', 'i'): s.o.append(' ')
+    def handle_endtag(s, t):
+        if t == 'script': s.o.append('</script>') if s.ld == 2 else None; s.ld = 0; return
+        if t in s.SKIP: s.off = max(0, s.off - 1); return
+        if not s.off and (t in s.KEEP): s.o.append(f'</{t}>')
+        elif not s.off and t in ('div', 'span'): s.o.append(' ')
+    def handle_data(s, d):
+        if s.off or s.ld == 1: return
+        s.o.append(d if s.ld == 2 else html.escape(d, quote=False))
+(OUT / 'seo').mkdir(exist_ok=True)
+NAV = [('index','Home'),('new-construction','New construction'),('design-your-pool','Design your pool'),('process','The process'),('3d-designs','3D designs'),('remodel','Pool remodels'),('projects','Project stories'),('features','Features'),('financing','Financing'),('about-us','Austin\u2019s story'),('testimonials','Testimonials'),('pool-school','Pool School'),('blog','Blog'),('review','Review us'),('social','Social'),('privacy','Privacy')]
+for name, (title, desc, body) in PAGES.items():
+    p = Plain(); p.feed('<ul>' + ''.join(f'<li><a href="{k}.html">{t}</a></li>' for k, t in NAV) + '</ul>' + body + '<p>Austin Custom Pools, PO Box 781, Huffman, TX 77336. <a href="tel:2813247200">281-324-7200</a>, <a href="mailto:info@austincustompools.net">info@austincustompools.net</a></p>'); p.close()
+    t = re.sub(r'\s+', ' ', ''.join(p.o)); t = re.sub(r'<(\w+)>\s*</\1>', '', t)
+    (OUT / 'seo' / f'{name}.html').write_text(t)
 # what Wix's router needs to know about each article (wix/backend/routers.js reads this)
 (OUT / 'blog.json').write_text(json.dumps([{'slug': p['slug'], 'title': html.unescape(p['seo']), 'description': p['desc'], 'image': url(p['img'],1200,630), 'date': p['date']} for p in ARTICLES], indent=1, ensure_ascii=False))
 (OUT / '.nojekyll').write_text('')
