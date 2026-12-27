@@ -3,7 +3,7 @@
 // The page is picked from the address (/remodel loads remodel.html). The attribute page="remodel" forces one.
 (() => {
   const BASE = 'https://becausemarketing2025.github.io/austin-custom-pools/';
-  const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review', 'google', 'social', 'presentation', 'projects'];
+  const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review', 'google', 'social', 'presentation', 'projects', 'pool-school'];
   const pages = new Map();
   // Wix's page framework (React) swallows clicks and typing inside the page until it has finished starting up, which can take many seconds.
   // This lets those events through to the site. From the element inwards, stopPropagation works as usual again.

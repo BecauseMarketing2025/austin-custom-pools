@@ -146,6 +146,32 @@ export function start(root, host = null) {
     [amt, yr, rt].forEach((r) => { r.oninput = f; }); f();
   });
 
+  // ---- Pool School. On Home the water clears as you scroll; on the page the sliders change it.
+  const tank = (e, first) => { const cv = $('canvas', e); let L = null, v = first; import('./water.js' + V).then(({ lab }) => { L = lab(cv, { reduced: RM }); L?.set(v); }).catch(() => {}); return (n) => { v = n; if (L) L.set(n); const f = n.green > .4 ? '#3c5a20' : n.cloud > .4 ? '#9db5ba' : ''; if (e.dataset.f !== f) { e.dataset.f = f; e.style.backgroundColor = f; } }; };
+  const Cl = $('.clear');
+  if (Cl) { let set = null; ticks.push((y, h) => { if (!near(Cl, h)) return; const p = RM ? 1 : prog(Cl), g = 1 - clamp((p - .08) / .62); (set ||= tank(Cl, { green: 1, cloud: 0 }))({ green: g, cloud: 0 }); Cl.classList.toggle('ok', p > .3); }); }
+  const Lb = $('.lab');
+  if (Lb) {
+    const [cl, ph, ta] = $$('.rg', Lb), o = $$('output', Lb), h3 = $('.vd h3', Lb), out = $('.vd div', Lb), pre = $$('.pre button', Lb), set = tank(Lb, { green: 0, cloud: 0, pale: 0 });
+    const f = () => {
+      const c = +cl.value, p = +ph.value, a = +ta.value, no = []; [cl, ph, ta].forEach((r) => r.style.setProperty('--v', (r.value - r.min) / (r.max - r.min) * 100 + '%')); o[0].value = c + ' ppm'; o[1].value = p.toFixed(1); o[2].value = a + ' ppm';
+      if (c < 1) no.push(['Algae is moving in.', 'There\u2019s almost no chlorine, so stay out. Add chlorine as the label says, keep the pump running and brush the walls.']); else if (c < 2) no.push(['Running low on chlorine.', 'Bring it up to at least 2 ppm before anyone swims.']);
+      if (p > 7.8) no.push(['Chlorine is losing its punch.', 'High pH weakens chlorine and leaves scale on the tile. Bring it down with a pH reducer, a little at a time.']); else if (p > 7.6) no.push(['pH is creeping up.', 'A small dose of pH reducer brings it back under 7.6.']);
+      if (p < 7) no.push(['This water stings.', 'It\u2019s acidic, which bothers eyes and eats at metal and the finish. Raise the pH before anyone swims.']); else if (p < 7.2) no.push(['pH is a little low.', 'Bring it up to at least 7.2.']);
+      if (c > 5) no.push(['Too much chlorine.', 'Stop adding it and let it come down. Test again before anyone swims.']); else if (c > 3) no.push(['Chlorine is a little high.', 'Skip the next dose and test again tomorrow.']);
+      if (a < 70) no.push(['The pH won\u2019t hold still.', 'Low alkalinity lets it swing. Raise it with an alkalinity increaser.']); else if (a > 100) no.push(['Alkalinity is high.', 'It pushes the pH up and can cloud the water. Bring it down slowly.']);
+      const t = no.length ? no[0][0] : 'That\u2019s the water you want.', b = no.length ? no.map((n) => n[1]) : ['Everything is in range. Keep testing so it stays that way.']; if (h3.textContent !== t) h3.textContent = t; const key = b.join('|'); if (out.dataset.k !== key) { out.dataset.k = key; out.replaceChildren(...b.map((x) => Object.assign(document.createElement('p'), { textContent: x }))); } Lb.classList.toggle('ok', !no.length);
+      pre.forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === [c, p, a].join())); set({ green: clamp((1.8 - c) / 1.8), cloud: clamp(Math.max((p - 7.6) / .7, (a - 110) / 90)) * .95, pale: clamp(Math.max((c - 3) / 6, (7.1 - p) / .5)) });
+    };
+    [cl, ph, ta].forEach((r) => { r.oninput = f; }); pre.forEach((b) => { b.onclick = () => { [cl.value, ph.value, ta.value] = b.dataset.v.split(','); f(); }; }); f();
+  }
+  const Td = $('.todo');
+  if (Td) {
+    const bx = $$('input', Td), ring = $('.ring'), num = $('b', ring), msg = $('.done'), d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const wk = [d.getFullYear(), d.getMonth(), d.getDate()].join('-'); let on = [];
+    try { const m = JSON.parse(localStorage.acpWeek); if (m.wk === wk) on = m.on; } catch {} bx.forEach((b, i) => { b.checked = on.includes(i); });
+    const f = () => { on = bx.flatMap((b, i) => (b.checked ? [i] : [])); try { localStorage.acpWeek = JSON.stringify({ wk, on }); } catch {} ring.style.setProperty('--p', on.length / bx.length); num.textContent = `${on.length} of ${bx.length}`; msg.textContent = on.length === bx.length ? 'All done. Go swim.' : ''; }; bx.forEach((b) => { b.onchange = f; }); f();
+  }
+
   // ---- social: the word that changes, and two rows of posts that slide against each other
   $$('.rot').forEach((e) => { const w = e.dataset.words.split('|'); let i = 0; if (!RM) { const iv = setInterval(() => { if (document.hidden || !near(e)) return; e.classList.add('sw'); setTimeout(() => { i = (i + 1) % w.length; e.textContent = w[i]; e.classList.remove('sw'); }, 380); }, 2600); off.push(() => clearInterval(iv)); } });
   $$('.dr').forEach((e) => { const d = +e.dataset.dir; ticks.push((y, h) => { if (RM || innerWidth <= 900) { e.style.transform = ''; return; } if (!near(e)) return; const b = e.getBoundingClientRect(), k = clamp((h - b.top) / (h + b.height)), o = Math.max(0, e.scrollWidth - root.clientWidth); e.style.transform = `translate3d(${-o * (d < 0 ? k : 1 - k)}px,0,0)`; }); });

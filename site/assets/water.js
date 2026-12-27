@@ -322,3 +322,41 @@ export function stories(canvas, shots, { reduced = false } = {}) {
   new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) kick(); }, { rootMargin: '40% 0px' }).observe(canvas); addEventListener('resize', kick, { passive: true }); load(0); load(1);
   return { set p(v) { to = v; kick(); }, jump(v) { p = to = v; kick(); }, stop() { dead = true; removeEventListener('resize', kick); }, get ready() { return !!tx[Math.floor(p)]?.t; } };
 }
+
+// ---- lab(): Pool School. The floor of a pool seen through its water, which can turn green or cloudy.
+const LAB = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform vec2 uRes; uniform float uTime, uGreen, uCloud, uPale;
+${CAUSTIC}
+float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for(int i=0;i<4;i++){ s += a*noise(p); p = p*2.03+7.1; a *= .5; } return s; }
+void main(){
+  float ar = uRes.x/uRes.y; vec2 q = vec2(v.x*ar, 1.-v.y);
+  vec2 w = vec2(sin(q.y*9.+uTime*1.1+sin(q.x*5.+uTime*.6)*1.4), cos(q.x*8.-uTime*.9+sin(q.y*6.-uTime*.5)*1.3))*.006, f = q+w;
+  float ca = caustic(q*5.2+w*9., uTime*.5), c2 = caustic(q*8.6-w*6.+3., uTime*.36);
+  float peb = noise(f*230.)*.5+noise(f*120.)*.5; vec3 col = mix(vec3(.030,.330,.470), vec3(.120,.560,.680), peb*.55+.22);  // pebble floor
+  float ledge = smoothstep(.004,-.004, f.y-.30-.05*sin(f.x*1.3)); col = mix(col, col*1.30+vec3(.05,.08,.07), ledge);        // tanning ledge
+  float band = f.y-.30-.05*sin(f.x*1.3); vec2 t = fract(vec2(f.x,band)*26.); float tile = step(.0,band)*step(band,.0769), g = step(.09,t.x)*step(.09,t.y);
+  col = mix(col, mix(vec3(.45,.62,.68), vec3(.020,.090,.300)*(1.+.9*hash(floor(vec2(f.x,band)*26.))), g), tile);
+  float sh = smoothstep(.0769,.16,band)*step(.0769,band); col *= mix(1., mix(.62,1.,sh), step(.0769,band));
+  float murk = max(uGreen, uCloud); col += (ca*.34+c2*.12)*vec3(.55,.95,1.)*(1.-murk*.86);
+  col = mix(col, vec3(dot(col,vec3(.33)))*vec3(1.02,1.10,1.12)+.10, uPale*.55);
+  float n = fbm(q*2.1+vec2(uTime*.045,-uTime*.03)+fbm(q*3.+uTime*.05)*1.1), m = fbm(q*3.4-vec2(uTime*.05,uTime*.02)+4.);
+  col = mix(col, mix(vec3(.55,.69,.72), vec3(.74,.84,.85), m), clamp(uCloud*(.60+.55*n), 0., .94));
+  vec3 al = mix(vec3(.045,.150,.045), vec3(.270,.440,.090), n*.9+m*.3);
+  col = mix(col, al, clamp(uGreen*1.5-(1.-n)*.75*(1.-uGreen*.5), 0., .96)); col += uGreen*ca*.05*vec3(.6,1.,.3);
+  o = vec4(col, 1.);
+}`;
+export function lab(canvas, { reduced = false } = {}) {
+  const s = setup(canvas, { powerPreference: 'low-power' }); if (!s) return null; const { gl, prog, size } = s; let P; try { P = prog(LAB); } catch (e) { console.warn('water', e); return null; }
+  const now = { green: 0, cloud: 0, pale: 0 }, to = { ...now }; let raf = 0, vis = false, last = 0;
+  function frame(t) {
+    raf = 0; if (!vis || !canvas.isConnected) return; size(1.25); const k = reduced ? 1 : 1 - Math.exp(-Math.min(.1, (t - last) / 1000) * 3.2); last = t; for (const n in to) now[n] += (to[n] - now[n]) * k;
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(P.p); const u = P.u; gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform1f(u.uTime, reduced ? 2 : t / 1000 % 600); gl.uniform1f(u.uGreen, now.green); gl.uniform1f(u.uCloud, now.cloud); gl.uniform1f(u.uPale, now.pale);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); canvas.classList.add('on'); if (!reduced) kick();
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) kick(); }).observe(canvas); addEventListener('resize', kick, { passive: true });
+  return { set(v) { Object.assign(to, v); kick(); } };
+}
