@@ -338,6 +338,13 @@ export function start(root, host = null) {
     });
   }
   tick(); listen('load', ask); if (/^#[\w-]+$/.test(location.hash)) { const t = $(location.hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
+  // On the Wix test site only: when a new version goes up, an open page updates itself and stays where you were.
+  if (host?.page && new URLSearchParams(location.search).has('rc')) {
+    const get = () => fetch(`${BASE.href.replace(/assets\/$/, '')}${host.page()}.html`, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : '')), typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !['radio', 'checkbox', 'range'].includes(a.type); }; let was = '';
+    const look = async () => { if (document.hidden) return; try { const t = await get(); if (!t) return; if (was && t !== was && !typing()) { sessionStorage.acpAt = location.pathname + '|' + Math.round(scrollY); location.reload(); } was ||= t; } catch {} };
+    get().then((t) => { was = t; }).catch(() => {}); const tick2 = setInterval(look, 15000); listen('focus', look); off.push(() => clearInterval(tick2));
+    try { const [p, y] = (sessionStorage.acpAt || '').split('|'); sessionStorage.removeItem('acpAt'); if (p === location.pathname) setTimeout(() => scrollTo({ top: +y, behavior: 'instant' }), 700); } catch {}
+  }
   return () => { // the element left the page
     bye.abort(); off.forEach((f) => f()); io.disconnect(); if (open || drawer.classList.contains('on')) closeAll(); if (window.__acpBuild) { window.__acpBuild.live = false; window.__acpBuild = null; } $$('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
     setTimeout(() => $$('canvas').forEach((c) => c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()), 300);
