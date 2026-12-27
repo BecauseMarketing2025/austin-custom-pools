@@ -417,7 +417,8 @@ void main(){
   vec3 lc = mix(uA, uB, sw);
   float c1 = caustic(gd*4.4 + rg*.7, uTime*.55), c2 = caustic(gd*2.3+3. + rg*.4, uTime*.4);
   float body = smoothstep(.24,.80,L), core = exp(-d1*d1*2.2) + exp(-d2*d2*9.)*.9;
-  vec3 w = lc*(.42+.72*body) + mix(lc, vec3(1.), .62)*(pow(body,3.)*.55 + c1*.42 + c2*.16) + mix(lc, vec3(1.), .55)*core*.40;
+  vec3 w = lc*(.42+.70*body*body) + mix(lc, vec3(1.), .42)*(pow(body,3.)*.62 + c1*.46 + c2*.14) + mix(lc, vec3(1.), .55)*core*.24;
+  float mx = max(w.r, max(w.g, w.b)); if(mx > .92) w = mix(w/mx*.92, vec3(.95,.97,1.), 1.-exp(-(mx-.92)*.8)); // bright water goes to white, not to another color
   col = mix(col, w, m.r*lit);
   col += m.r*((crest+sc2)*mix(lc, vec3(1.), .5)*(.75+c1) + max(rl,0.)*mix(vec3(.6,.8,.9), lc+.3, lit)*.55);
 
