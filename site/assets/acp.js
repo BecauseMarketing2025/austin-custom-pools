@@ -36,7 +36,10 @@ export function start(root, host = null) {
     $$('.nav>button').forEach((b) => b.setAttribute('aria-expanded', b.dataset.m === id)); $$('.mega').forEach((m) => m.classList.toggle('on', m.id === 'm-' + id));
     hd.classList.toggle('open', !!id || drawer.classList.contains('on'));
   };
-  const menu = (v) => { drawer.classList.toggle('on', v); burger.setAttribute('aria-expanded', v); hd.classList.toggle('open', v); document.documentElement.style.overflow = v ? 'hidden' : ''; };
+  // the phone menu fills with water; the shader loads on the first touch of the button
+  let liq = null, wet = null; const wade = () => (wet ||= import('./water.js' + V).then(({ liquid }) => { liq = liquid($('canvas', drawer), { reduced: RM }); if (liq) drawer.classList.add('wet'); }).catch(() => {}));
+  burger.addEventListener('pointerdown', wade, { passive: true }); if (matchMedia('(max-width:1100px)').matches) setTimeout(wade, 2500);
+  const menu = (v) => { wade().then(() => liq?.open(drawer.classList.contains('on'))); drawer.classList.toggle('on', v); hd.classList.toggle('dip', v); burger.setAttribute('aria-expanded', v); hd.classList.toggle('open', v); document.documentElement.style.overflow = v ? 'hidden' : ''; };
   const closeAll = () => { show(null); if (drawer.classList.contains('on')) menu(false); };
   const hover = matchMedia('(hover:hover)').matches;
   $$('.nav>button').forEach((b) => {
@@ -64,11 +67,12 @@ export function start(root, host = null) {
   // ---- hero
   const H = $('.hero');
   if (H) {
-    let fx = null; const tx = $('.tx', H), cue = $('.cue', H), cv = $('canvas', H), im = $('.pin>img', H);
-    import('./hero.js' + V).then(({ hero }) => { fx = hero(cv, { ...JSON.parse(cv.dataset.o), src: innerWidth < 760 ? cv.dataset.s : cv.dataset.l, reduced: RM }); ask(); });
+    let fx = null; const tx = $('.tx', H), cue = $('.cue', H), shade = $('.shade', H), cv = $('canvas', H), im = $('.pin>img', H);
+    const plain = () => { fx = null; im.src = im.dataset.src; im.classList.add('on'); }; // no WebGL: the photo on its own, zoomed with CSS
+    import('./water.js' + V).then(({ aerial }) => { fx = aerial(cv, { ...JSON.parse(cv.dataset.o), src: innerWidth < 760 ? cv.dataset.s : cv.dataset.l, reduced: RM, onfail: plain }); window.__acpHero = fx; if (!fx) plain(); ask(); }).catch(plain);
     ticks.push(() => {
-      if (!near(H)) return; const p = RM ? 0 : prog(H); if (fx) fx.dive = p; else im.style.opacity = 1 - clamp((p - .5) * 2.2);
-      const k = clamp(p / .42); tx.style.transform = `translateY(${-k * 16}svh)`; tx.style.opacity = 1 - clamp((k - .35) / .6); tx.style.visibility = k >= 1 ? 'hidden' : ''; cue.style.opacity = 1 - k * 4;
+      if (!near(H)) return; const p = RM ? 0 : prog(H); if (fx) fx.p = p; else { im.style.scale = 1 + p * 3; im.style.opacity = 1 - clamp((p - .5) * 2.2); }
+      const k = clamp(p / .32); shade.style.opacity = 1 - k; tx.style.transform = `translateY(${-k * 16}svh)`; tx.style.opacity = 1 - clamp((k - .35) / .6); tx.style.visibility = k >= 1 ? 'hidden' : ''; cue.style.opacity = 1 - k * 4;
     });
   }
 

@@ -1,0 +1,225 @@
+// Water. aerial(): the Home opening, a drone shot that ripples open and then drops into the pool on scroll.
+// liquid(): the phone menu, which fills with pool water. Both are small WebGL2 shaders with no library.
+const VS = `#version 300 es
+in vec2 p; out vec2 v; void main(){ v = p*.5+.5; gl_Position = vec4(p,0.,1.); }`;
+
+const CAUSTIC = `
+float caustic(vec2 p, float t){
+  p = mod(p, 6.28318)-250.; vec2 i = p; float c = 1.; const float k = .005;
+  for(int n=0;n<4;n++){ float q = t*(1.-(3.5/float(n+1)));
+    i = p + vec2(cos(q-i.x)+sin(q+i.y), sin(q-i.y)+cos(q+i.x));
+    c += 1./length(vec2(p.x/(sin(i.x+q)/k), p.y/(cos(i.y+q)/k))); }
+  c = 1.17 - pow(c/4., 1.4); return min(pow(abs(c), 8.), 1.);
+}`;
+
+// Ripple simulation over the pool only. r = height, g = previous height. Rings bounce off the pool walls, because dry cells stay flat.
+const SIM = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D uH, uMask; uniform vec2 uT; uniform vec4 uBox; uniform vec3 uDrop; uniform float uAmt;
+void main(){
+  vec4 c = texture(uH, v);
+  float s = texture(uH, v+vec2(uT.x,0.)).r + texture(uH, v-vec2(uT.x,0.)).r
+          + texture(uH, v+vec2(0.,uT.y)).r + texture(uH, v-vec2(0.,uT.y)).r;
+  float n = (s*.5 - c.g) * .985;
+  vec2 d = (v-uDrop.xy)/uT; n += uAmt * exp(-dot(d,d)/(uDrop.z*uDrop.z));
+  o = vec4(n * smoothstep(.1,.3, texture(uMask, uBox.xy + v*uBox.zw).r), c.r, 0., 1.);
+}`;
+
+const DRAW = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D uImg, uMask, uH; uniform vec2 uRes, uT, uCen; uniform vec4 uBox, uCam; uniform float uTime, uP, uOpen, uAspect;
+${CAUSTIC}
+float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5453); }
+vec3 photo(vec2 uv){ // the pool cleaner's hose is covered with clean water from beside it
+  vec2 k = smoothstep(vec2(.488,.402), vec2(.512,.428), uv) * (1.-smoothstep(vec2(.612,.532), vec2(.632,.556), uv));
+  vec3 c = texture(uImg, uv).rgb; float m = k.x*k.y;
+  return m > 0. ? mix(c, texture(uImg, vec2(.50-(uv.x-.50)*.72, uv.y)).rgb, m) : c;
+}
+float bubbles(vec2 q, float n, float t){
+  vec2 g = q*n, id = floor(g); float h = hash(id); if(h < .72) return 0.;
+  vec2 f = fract(g)-.5 - (vec2(hash(id+3.1), hash(id+7.7))-.5)*.5; float r = .05+.13*hash(id+1.7);
+  float d = length(f); return (smoothstep(r,r-.03,d)*.25 + smoothstep(.035,0.,abs(d-r))*.7) * (.6+.4*sin(t*3.+h*40.));
+}
+void main(){
+  vec2 s = vec2(v.x, 1.-v.y), q = (s-.5)*vec2(uRes.x/uRes.y, 1.);
+  float cr = length(q);
+  // breaking the surface: a ring runs out from the middle of the screen
+  float hit = clamp((uP-.56)/.26, 0., 1.), ring = hit*1.5;
+  float band = exp(-pow((cr-ring)/.09, 2.)) * smoothstep(0.,.32,ring) * (1.-hit);
+  q += normalize(q+1e-5) * band * .10;
+  vec2 rq = mat2(cos(uCam.w), sin(uCam.w), -sin(uCam.w), cos(uCam.w)) * q;
+  vec2 uv = uCam.xy + rq*uCam.z/vec2(uAspect,1.);
+
+  // the opening: a wave leaves the pool and uncovers the yard as it goes
+  vec2 dv = (uv-uCen)*vec2(uAspect,1.); float d = length(dv), a = atan(dv.y,dv.x);
+  float R = uOpen*1.25 - .05;
+  float wob = (sin(a*3.+uTime*1.3)*.020 + sin(a*7.-uTime*1.9)*.010 + sin(a*13.+uTime*2.3)*.005) * smoothstep(0.,.35,R);
+  float e = d + wob - R, crest = exp(-e*e/.0022) * (1.-smoothstep(.75,1.,uOpen));
+  uv -= normalize(dv+1e-5) * crest * .035 / vec2(uAspect,1.);
+  float seen = smoothstep(.012,-.02, e);
+
+  float m = texture(uMask, uv).r; vec2 b = (uv-uBox.xy)/uBox.zw;
+  float hx = texture(uH, b+vec2(uT.x,0.)).r - texture(uH, b-vec2(uT.x,0.)).r;
+  float hy = texture(uH, b+vec2(0.,uT.y)).r - texture(uH, b-vec2(0.,uT.y)).r;
+  vec2 g = vec2(hx,hy), w = uv*vec2(uAspect,1.);
+  float close = smoothstep(.55,.15,uCam.z);
+  vec2 amb = vec2(sin(w.y*95.+uTime*1.3+sin(w.x*40.+uTime*.7)*1.6), cos(w.x*80.-uTime*1.1+sin(w.y*50.-uTime*.5)*1.4)) * .0011;
+  vec3 col = photo(uv + (amb + g*.035)*m);
+  float ca = caustic(w*34. + g*3., uTime*.55);
+  col += m*( ca*mix(.16,.26,close)*vec3(.55,.95,1.) + clamp(dot(g, vec2(-.6,-.8))*4.5,-.3,1.)*vec3(.62,.86,.95)*.7 );
+
+  float glow = smoothstep(0.,.10,uOpen);                                  // the pool lights come on first
+  vec3 dark = vec3(.018,.078,.142) + col*.05 + exp(-d*d*7.)*vec3(.0,.07,.10)*glow;
+  dark = mix(dark, col*vec3(.75,1.05,1.15)+vec3(.0,.03,.05), m*glow);
+  col = mix(dark, col, seen) + crest*vec3(.42,.80,.92)*(.35+.65*ca)*.55;
+
+  if(hit > 0.){ // under water: looking down at the floor, then into the dark
+    float in_ = smoothstep(ring+.02, ring-.05, cr); float dp = smoothstep(.66,1.,uP);
+    float fl = caustic(w*30. + sin(uTime*.4), uTime*.6), f2 = caustic(q*5.-uTime*.05, uTime*.45);
+    vec3 un = col*vec3(.42,.80,.95)*.8 + vec3(.01,.12,.18) + (fl*.30+f2*.16)*vec3(.55,.95,1.);
+    float z = 1.+(uP-.56)*2.4;
+    un += (bubbles(q/z+.2,7.,uTime) + bubbles(q/(z*z)-.3,12.,uTime)*.6) * smoothstep(0.,.2,hit)*(1.-dp)*vec3(.6,.92,1.)*.55;
+    un = mix(un, vec3(.024,.102,.18), smoothstep(0.,1.,dp + cr*cr*dp*.6));
+    col = mix(col, un, in_) + band*vec3(.6,.92,1.)*.55;
+  }
+  o = vec4(col, 1.);
+}`;
+
+const LIQ = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform vec2 uRes; uniform float uTime, uFill, uSlosh; uniform vec4 uDrop[6];
+${CAUSTIC}
+void main(){
+  vec2 s = vec2(v.x, 1.-v.y); float ar = uRes.y/uRes.x; vec2 q = vec2(s.x, s.y*ar);
+  float line = mix(1.10, -.14, uFill)
+    + (sin(s.x*5.2+uTime*4.2)*.030 + sin(s.x*9.7-uTime*5.6)*.014 + (s.x-.5)*sin(uTime*3.1)*.10)*uSlosh + sin(s.x*21.+uTime*3.)*.0025;
+  float under = smoothstep(-.0015,.0015, s.y-line); if(under <= 0.){ o = vec4(0.); return; }
+  vec2 g = vec2(0.); float gl = 0.;
+  for(int i=0;i<6;i++){ float t = uTime-uDrop[i].z; if(t<0.||t>2.6) continue; // rings from a finger
+    vec2 d = q-uDrop[i].xy; float r = length(d)+1e-4, x = r-t*.42, k = exp(-x*x*260.)*exp(-t*1.7)*uDrop[i].w;
+    float h = sin(x*70.)*k; g += d/r*h; gl += max(0.,h*dot(d/r, vec2(-.6,-.8))); }
+  vec2 sw = vec2(sin(q.y*5.+uTime*.7), cos(q.x*6.-uTime*.6))*.035;
+  float c1 = caustic((q+sw+g*.09)*6.2, uTime*.50), c2 = caustic((q*1.7-sw+g*.06)*6.2+2., uTime*.36);
+  float dep = clamp((s.y-line)/1.15,0.,1.);
+  vec3 col = mix(vec3(.022,.265,.380), vec3(.014,.100,.180), smoothstep(0.,1.,dep));
+  col += (c1*.27 + c2*.10)*mix(1.,.5,dep)*vec3(.50,.95,1.);
+  col += gl*vec3(.75,.97,1.)*1.1 + (g.x+g.y)*.05;
+  float ray = pow(max(0., sin((s.x+s.y*.35)*9.+uTime*.35)*.5+.5), 6.); col += ray*(1.-dep)*.05*vec3(.5,.9,1.);
+  col += exp(-abs(s.y-line)*uRes.y*.10)*vec3(.62,.93,1.)*.75 + exp(-(s.y-line)*26.)*vec3(.08,.30,.36)*smoothstep(1.,.8,uFill);
+  o = vec4(col*under, under);
+}`;
+
+function setup(canvas, opt) {
+  const gl = canvas.getContext('webgl2', { antialias: false, ...opt }); if (!gl) return null;
+  const prog = (fs) => {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+      const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(p, sh);
+    }
+    gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a] = gl.getUniformLocation(p, a); }
+    return { p, u };
+  };
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const size = (max) => {
+    const d = Math.min(devicePixelRatio || 1, max), w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
+    if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
+  };
+  return { gl, prog, size };
+}
+const mix = (a, b, k) => a + (b - a) * k, lim = (x, a, b) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const k = lim((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+
+// pools: water outlines in the photo, 0 to 1. center: where the wave starts. target: the deep water the camera drops into.
+export function aerial(canvas, { src, pools, box, center, target, aspect, reduced = false, onfail }) {
+  const s = setup(canvas, { powerPreference: 'high-performance' }); if (!s) return null;
+  const { gl, prog, size } = s;
+  const canFloat = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
+  let sim, draw; try { sim = prog(SIM); draw = prog(DRAW); } catch (e) { console.warn('water', e); return null; }
+  const tex = (w, h, fmt = gl.RGBA8, type = gl.UNSIGNED_BYTE, data = null) => {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    if (data) gl.texImage2D(gl.TEXTURE_2D, 0, fmt, gl.RGBA, type, data); else gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, gl.RGBA, type, null);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    return t;
+  };
+  const W = 480, H = 280;
+  const buf = [0, 1].map(() => {
+    const t = tex(W, H, canFloat ? gl.RGBA16F : gl.RGBA8, canFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE), f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return { t, f };
+  });
+  const mc = document.createElement('canvas'); mc.width = 1200; mc.height = 900;
+  const mx = mc.getContext('2d'); mx.fillStyle = '#000'; mx.fillRect(0, 0, 1200, 900);
+  pools.forEach(([x0, y0, x1, y1, a]) => { const c = Math.round(a * 255); mx.fillStyle = `rgb(${c},${c},${c})`; mx.fillRect(x0 * 1200, y0 * 900, (x1 - x0) * 1200, (y1 - y0) * 900); });
+  const mask = tex(0, 0, gl.RGBA8, gl.UNSIGNED_BYTE, mc);
+
+  const st = { p: 0, vis: true, ready: false, t0: 0, drops: [], cur: 0, still: null, steps: 2 }; let img = null;
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { img = tex(0, 0, gl.RGBA8, gl.UNSIGNED_BYTE, im); st.ready = true; st.t0 = performance.now(); canvas.classList.add('on'); drop(...center, 6, 1.5); kick(); };
+  im.onerror = () => onfail?.(); im.src = src;
+
+  // the camera: x, y = middle of the view in the photo; z = photo heights the screen covers; w = turn
+  const cam = () => {
+    const ra = canvas.width / canvas.height, tall = ra < .9, open = reduced ? 1 : ss(0, 1, st.open);
+    const s0 = tall ? Math.min(aspect, 1 / ra) : Math.min(1, aspect / ra), s1 = tall ? .27 : .145, a0 = s0 / (tall ? 1.24 : 1.34); // phones turn the photo a quarter, so the long side of the pool runs down the screen
+    const k = ss(0, .64, st.p), z = Math.exp(mix(Math.log(a0), Math.log(s1), k)), h = (a0 - z) / (a0 - s1);
+    const hw = (tall ? 1 : ra) * a0 / 2 / aspect, hh = (tall ? ra : 1) * a0 / 2;
+    const x0 = lim(tall ? center[0] + .13 * a0 / aspect : center[0] - .185 * ra * a0 / aspect, hw, 1 - hw), y0 = lim(tall ? .42 : .455, hh, 1 - hh);
+    return [mix(x0, target[0], h), mix(y0, target[1], h), z * (1 - .34 * (1 - open)), (tall ? -Math.PI / 2 : 0) + .42 * ss(.08, .8, st.p)];
+  };
+  const toImage = (x, y) => { const [cx, cy, z, w] = cam(), qx = (x - .5) * canvas.width / canvas.height, qy = y - .5; return [cx + (Math.cos(w) * qx - Math.sin(w) * qy) * z / aspect, cy + (Math.sin(w) * qx + Math.cos(w) * qy) * z]; };
+  const drop = (x, y, r = 4, a = .5) => { if (st.drops.length < 8) st.drops.push([(x - box[0]) / box[2], (y - box[1]) / box[3], r, a]); };
+  let last = 0;
+  const move = (e) => {
+    const b = canvas.getBoundingClientRect(), n = performance.now(); if (n - last < 24 || !st.ready) return; last = n;
+    drop(...toImage((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height), 3.5, e.type === 'pointerdown' ? 1 : .2);
+  };
+  const host = canvas.parentElement; host.addEventListener('pointermove', move, { passive: true }); host.addEventListener('pointerdown', move, { passive: true });
+
+  let raf = 0, rain = 1.2; st.open = 0;
+  function frame(now) {
+    raf = 0; if (!st.vis || !st.ready) return; size(innerWidth < 760 ? 1.5 : 1.6);
+    const t = st.still ?? (now - st.t0) / 1000; st.open = reduced ? 1 : lim(t / 3.6, 0, 1);
+    if (t > rain) { rain = t + .9 + Math.random() * 1.5; drop(box[0] + box[2] * (.1 + Math.random() * .8), box[1] + box[3] * (.4 + Math.random() * .5), 3.5, .5); }
+    if (canFloat) {
+      gl.useProgram(sim.p); gl.viewport(0, 0, W, H); gl.uniform1i(sim.u.uH, 0); gl.uniform1i(sim.u.uMask, 1); gl.uniform2f(sim.u.uT, 1 / W, 1 / H); gl.uniform4f(sim.u.uBox, ...box);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mask); gl.activeTexture(gl.TEXTURE0);
+      for (let i = 0; i < st.steps; i++) {
+        const a = buf[st.cur], b = buf[1 - st.cur], d = st.drops.shift();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.bindTexture(gl.TEXTURE_2D, a.t);
+        gl.uniform3f(sim.u.uDrop, d ? d[0] : 0, d ? d[1] : 0, d ? d[2] : 1); gl.uniform1f(sim.u.uAmt, d ? d[3] : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3); st.cur = 1 - st.cur;
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(draw.p); const u = draw.u;
+    [[img, 'uImg'], [mask, 'uMask'], [buf[st.cur].t, 'uH']].forEach(([x, n], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(u[n], i); });
+    gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uT, 1 / W, 1 / H); gl.uniform2f(u.uCen, ...center); gl.uniform4f(u.uBox, ...box); gl.uniform4f(u.uCam, ...cam());
+    gl.uniform1f(u.uTime, reduced ? 0 : t); gl.uniform1f(u.uP, st.p); gl.uniform1f(u.uAspect, aspect);
+    const o = st.open; gl.uniform1f(u.uOpen, o < .2 ? o / .2 * .10 : .10 + .90 * (o - .2) / .8 * mix(.55, 1, (o - .2) / .8));
+    gl.drawArrays(gl.TRIANGLES, 0, 3); if (!reduced && st.still === null) kick();
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  new IntersectionObserver(([e]) => { st.vis = e.isIntersecting; if (st.vis) kick(); }).observe(canvas);
+  addEventListener('resize', kick, { passive: true });
+  return { set p(v) { st.p = v; kick(); }, still(t, steps = 60) { st.still = t; st.steps = steps; kick(); } /* for tests: hold one moment */ };
+}
+
+export function liquid(canvas, { reduced = false } = {}) {
+  const s = setup(canvas, { alpha: true, premultipliedAlpha: true, powerPreference: 'low-power' }); if (!s) return null;
+  const { gl, prog, size } = s; let P; try { P = prog(LIQ); } catch (e) { console.warn('water', e); return null; }
+  const drops = Array.from({ length: 6 }, () => [0, 0, -9, 0]); let di = 0, to = 0, fill = 0, from = 0, t0 = 0, raf = 0, last = 0; const T = () => performance.now() / 1000 % 3600;
+  const add = (e, a) => { const n = performance.now(); if (n - last < 70) return; last = n; const b = canvas.getBoundingClientRect(); drops[di++ % 6] = [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.width, T(), a]; };
+  const host = canvas.parentElement; host.addEventListener('pointerdown', (e) => add(e, 1), { passive: true }); host.addEventListener('pointermove', (e) => add(e, .45), { passive: true });
+  function frame() {
+    raf = 0; size(1.5); const t = T(), k = reduced ? 1 : lim((performance.now() - t0) / (to ? 1150 : 620), 0, 1); fill = mix(from, to, to ? 1 - Math.pow(1 - k, 3) : k * k);
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(P.p); gl.uniform2f(P.u.uRes, canvas.width, canvas.height); gl.uniform1f(P.u.uTime, reduced ? 1 : t); gl.uniform1f(P.u.uFill, fill); gl.uniform1f(P.u.uSlosh, 1 - k * .8);
+    gl.uniform4fv(P.u['uDrop[0]'], drops.flat()); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if ((to || k < 1) && !(reduced && k === 1)) raf = requestAnimationFrame(frame);
+  }
+  return { open(v) { from = fill; to = v ? 1 : 0; t0 = performance.now(); if (v) drops.forEach((d) => { d[2] = -9; }); if (!raf) raf = requestAnimationFrame(frame); } };
+}
