@@ -9,7 +9,9 @@ const LIMITS = { project: 60, features: 300, firstName: 60, lastName: 60, email:
 export const submitLead = webMethod(Permissions.Anyone, async (raw) => {
   const lead = {};
   for (const [k, max] of Object.entries(LIMITS)) lead[k] = String((raw && raw[k]) || '').trim().slice(0, max);
-  if (!lead.firstName || !lead.lastName || lead.phone.length < 7 || !/^\S+@\S+\.\S+$/.test(lead.email)) return { ok: false };
+  const saved = lead.project === 'Saved a pool design'; // Design your pool asks only for a first name and an email
+  if (!lead.firstName || !/^\S+@\S+\.\S+$/.test(lead.email)) return { ok: false };
+  if (!saved && (!lead.lastName || lead.phone.length < 7)) return { ok: false };
   await wixData.insert('Leads', lead, { suppressAuth: true });
   return { ok: true };
 });
