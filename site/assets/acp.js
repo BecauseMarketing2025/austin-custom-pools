@@ -165,6 +165,8 @@ export function start(root, host = null) {
     };
     [cl, ph, ta].forEach((r) => { r.oninput = f; }); pre.forEach((b) => { b.onclick = () => { [cl.value, ph.value, ta.value] = b.dataset.v.split(','); f(); }; }); f();
   }
+  const Vs = $('.vt'); // the winning column is a pool; each row lights up as it arrives
+  if (Vs) { let on = false; const rows = $$('tbody tr', Vs); ticks.push((y, h) => { if (!near(Vs, h)) return; if (!on && innerWidth > 900) { on = true; tank(Vs, { green: 0, cloud: 0, pale: 0 }); } rows.forEach((r) => { if (r.getBoundingClientRect().top < h * .84) r.classList.add('in'); }); }); }
   const Td = $('.todo');
   if (Td) {
     const bx = $$('input', Td), ring = $('.ring'), num = $('b', ring), msg = $('.done'), d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const wk = [d.getFullYear(), d.getMonth(), d.getDate()].join('-'); let on = [];
