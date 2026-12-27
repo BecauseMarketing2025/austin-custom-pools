@@ -2,6 +2,7 @@
 // In Wix Studio: Add > Embed code > Custom element, server URL = this file, tag name = acp-site.
 // The page is picked from the address (/remodel loads remodel.html). The attribute page="remodel" forces one.
 (() => {
+  const fileFor = (path) => { const p = path.split('/').filter(Boolean), s = p[0] === 'blog' && p[1] ? 'blog-' + p[1] : p.pop() || ''; return /^[\w-]+$/.test(s) ? s : 'index'; }; // /blog/pool-cost-houston is blog-pool-cost-houston.html
   const BASE = 'https://becausemarketing2025.github.io/austin-custom-pools/';
   const pages = new Map();
   // Wix's page framework (React) swallows clicks and typing inside the page until it has finished starting up, which can take many seconds.
@@ -24,12 +25,11 @@
     disconnectedCallback() { setTimeout(() => { if (this.isConnected) return; this.started = false; this.stop?.(); this.stop = null; if (this.fit) removeEventListener('resize', this.fit); }, 120); }
     // The page a visitor points at is fetched before they click. Always asks GitHub for the newest one.
     fetchPage(path) {
-      const slug = path.split('/').filter(Boolean).pop() || '', page = /^[\w-]+$/.test(slug) ? slug : 'index', had = pages.get(page); if (had) return had;
+      const page = fileFor(path), had = pages.get(page); if (had) return had;
       const p = fetch(`${BASE}${page}.html`, { cache: 'no-cache' }).then((r) => { if (r.status === 404 && page !== 'index') return this.fetchPage('/'); if (!r.ok) throw new Error(r.status); return r.text(); }); /* an unknown address shows Home */ pages.set(page, p); p.catch(() => pages.delete(page)); return p;
     }
     page() {
-      const slug = this.getAttribute('page') || location.pathname.split('/').filter(Boolean).pop() || '';
-      return /^[\w-]+$/.test(slug) ? slug : 'index';
+      return fileFor(this.getAttribute('page') || location.pathname);
     }
     // The Wix editor draws custom elements in a sandboxed frame that stretches to its content, where screen-height sections
     // would grow forever. There the page gets its own scrolling frame. The address isn't known either, so set page="remodel" to see that page.
@@ -52,14 +52,14 @@
     async load() {
       window.ACP_EMBED = true; // stops acp.js from starting itself when it is imported below
       const page = this.page();
-      const doc = new DOMParser().parseFromString(await this.fetchPage(page), 'text/html');
+      const doc = new DOMParser().parseFromString(await this.fetchPage(page === 'index' ? '/' : '/' + page), 'text/html');
       const css = doc.querySelector('link[rel=stylesheet]').getAttribute('href'), js = doc.querySelector('script[type=module]').getAttribute('src');
       const styled = document.querySelector(`link[href="${BASE + css}"]`) ? 0 : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css, onload: ok, onerror: ok })); });
       const [{ start }] = await Promise.all([import(BASE + js), styled]); // both ready before anything shows, so a form can't be sent before its code is attached
       const root = document.importNode(doc.querySelector('.acp'), true);
       const rc = new URLSearchParams(location.search).get('rc'), q = rc ? `?rc=${encodeURIComponent(rc)}` : ''; // a Wix test site stays on the test site
       root.querySelectorAll('a[href]').forEach((a) => { // remodel.html becomes /remodel, so visitors move between real Wix pages
-        const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1]) + q + (m[2] || ''));
+        const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1].replace(/^blog-/, 'blog/')) + q + (m[2] || ''));
       });
       if (!this.isConnected) return; this.replaceChildren(root); this.unbox();
       this.stop = start(root, this);

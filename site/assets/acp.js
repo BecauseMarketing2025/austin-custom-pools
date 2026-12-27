@@ -165,6 +165,32 @@ export function start(root, host = null) {
     };
     [cl, ph, ta].forEach((r) => { r.oninput = f; }); pre.forEach((b) => { b.onclick = () => { [cl.value, ph.value, ta.value] = b.dataset.v.split(','); f(); }; }); f();
   }
+  // ---- blog opening: scroll and each story rises over the last like water filling a pool
+  const Fd = $('.flood');
+  if (Fd && !RM) {
+    const fl = $$('.fsl', Fd), wl = $$('.surf path', Fd), N = 64; let on = false, raf = 0, last = 0; Fd.classList.add('live'); $$('img', Fd).forEach((m) => { m.loading = 'eager'; });
+    const edge = (y, t, a) => Array.from({ length: N + 1 }, (_, i) => [i / N * 100, y + a * (Math.sin(i * .27 + t * 1.7) + .55 * Math.sin(i * .49 - t * 2.3))]);
+    const draw = (now) => {
+      raf = 0; const p = prog(Fd) * fl.length, t = now / 1000; let wave = null;
+      fl.forEach((f, i) => { if (!i) return; const k = clamp((p - i + .55) / .85); if (k <= 0 || k >= 1) { f.style.clipPath = k >= 1 ? 'none' : ''; return; } const e = 1 - (1 - k) ** 1.6, w = edge(106 - e * 112, t, 1.5); f.style.clipPath = `polygon(${w.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join()},100% 101%,0 101%)`; wave = w; });
+      const line = (w, d, g) => 'M' + w.map(([x, y]) => `${x.toFixed(2)} ${(y - g).toFixed(2)}`).join('L') + 'L' + [...w].reverse().map(([x, y], i) => `${x.toFixed(2)} ${(y + d + Math.sin(i * .35 + t * 2) * d * .4).toFixed(2)}`).join('L') + 'Z';
+      wl[0].setAttribute('d', wave ? line(wave, 3.4, .2) : ''); wl[1].setAttribute('d', wave ? line(wave, .35, .2) : '');
+      if (wave && on) raf = requestAnimationFrame(draw); // keep the surface moving while a story is part way up
+    };
+    const go = () => { raf ||= requestAnimationFrame(draw); }; ticks.push(() => { if (near(Fd)) go(); });
+    const o = new IntersectionObserver(([x]) => { on = x.isIntersecting; if (on) go(); }); o.observe(Fd); off.push(() => { o.disconnect(); on = false; cancelAnimationFrame(raf); });
+    fl.forEach((f, i) => f.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) scrollTo({ top: scrollY + Fd.getBoundingClientRect().top + (Fd.offsetHeight - innerHeight) * Math.min(1, (i + .35) / fl.length) }); }));
+  }
+  // ---- article drawings: they move only while on screen
+  $$('.il').forEach((F) => {
+    const o = new IntersectionObserver(([x]) => F.classList.toggle('in', x.isIntersecting), { threshold: .15 }); o.observe(F); off.push(() => o.disconnect());
+    const bs = $$('.tb2 button', F), ps = $$('.tg p', F); bs.forEach((b, i) => { b.onclick = () => { F.classList.toggle('b', i === 1); bs.forEach((x) => x.setAttribute('aria-pressed', x === b)); ps.forEach((x, j) => x.classList.toggle('on', i === j)); }; });
+    const r = $('.rg input', F); if (!r) return; const say = $('.say', F), gd = $$('.gd', F), T = [say.textContent, 'In between is where you want it. Steady moisture keeps the ground, and your deck, still.', 'When clay soaks up water it swells, lifts the deck and pushes on the shell from the sides and below.'];
+    const set = () => { const w = r.value / 100, d = (.5 - w) * 34, s = T[w < .34 ? 0 : w < .67 ? 1 : 2]; F.style.setProperty('--w', w); gd.forEach((g) => g.setAttribute('d', `M0 ${100 + d * .55}Q110 ${100 + d * 1.1} 222 100H538Q650 ${100 + d * 1.1} 760 ${100 + d * .55}V380H0Z`)); if (say.textContent !== s) say.textContent = s; }; r.oninput = set; set();
+  });
+  // ---- article: a line of water fills beside the text as you read, and the contents list keeps your place
+  const Ar = $('.ab');
+  if (Ar) { const g = $('.gg i'), hs = $$('h2[id]', Ar), ls = $$('.toc a'); let at = -2; ticks.push((y, h) => { const b = Ar.getBoundingClientRect(); g.style.setProperty('--rd', clamp((h * .6 - b.top) / b.height).toFixed(4)); let n = -1; hs.forEach((e, i) => { if (e.getBoundingClientRect().top < h * .35) n = i; }); if (n !== at) { at = n; ls.forEach((a, i) => (i === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); } }); }
   const Vs = $('.vt'); // the winning column is a pool; each row lights up as it arrives
   if (Vs) { let on = false; const rows = $$('tbody tr', Vs); ticks.push((y, h) => { if (!near(Vs, h)) return; if (!on && innerWidth > 900) { on = true; tank(Vs, { green: 0, cloud: 0, pale: 0 }); } rows.forEach((r) => { if (r.getBoundingClientRect().top < h * .84) r.classList.add('in'); }); }); }
   const Td = $('.todo');
