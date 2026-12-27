@@ -183,7 +183,7 @@ export function aerial(canvas, { src, pools, box, center, target, aspect, reduce
 
   let raf = 0, rain = 1.2; st.open = 0;
   function frame(now) {
-    raf = 0; if (!st.vis || !st.ready) return; size(innerWidth < 760 ? 1.5 : 1.6);
+    raf = 0; if (!st.vis || !st.ready || !canvas.isConnected) return; size(innerWidth < 760 ? 1.5 : 1.6);
     const t = st.still ?? (now - st.t0) / 1000; st.open = reduced ? 1 : lim(t / 3.6, 0, 1);
     if (t > rain) { rain = t + .9 + Math.random() * 1.5; drop(box[0] + box[2] * (.1 + Math.random() * .8), box[1] + box[3] * (.4 + Math.random() * .5), 3.5, .5); }
     if (canFloat) {
@@ -216,10 +216,105 @@ export function liquid(canvas, { reduced = false } = {}) {
   const add = (e, a) => { const n = performance.now(); if (n - last < 70) return; last = n; const b = canvas.getBoundingClientRect(); drops[di++ % 6] = [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.width, T(), a]; };
   const host = canvas.parentElement; host.addEventListener('pointerdown', (e) => add(e, 1), { passive: true }); host.addEventListener('pointermove', (e) => add(e, .45), { passive: true });
   function frame() {
-    raf = 0; size(1.5); const t = T(), k = reduced ? 1 : lim((performance.now() - t0) / (to ? 1150 : 620), 0, 1); fill = mix(from, to, to ? 1 - Math.pow(1 - k, 3) : k * k);
+    raf = 0; if (!canvas.isConnected) return; size(1.5); const t = T(), k = reduced ? 1 : lim((performance.now() - t0) / (to ? 1150 : 620), 0, 1); fill = mix(from, to, to ? 1 - Math.pow(1 - k, 3) : k * k);
     gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(P.p); gl.uniform2f(P.u.uRes, canvas.width, canvas.height); gl.uniform1f(P.u.uTime, reduced ? 1 : t); gl.uniform1f(P.u.uFill, fill); gl.uniform1f(P.u.uSlosh, 1 - k * .8);
     gl.uniform4fv(P.u['uDrop[0]'], drops.flat()); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if ((to || k < 1) && !(reduced && k === 1)) raf = requestAnimationFrame(frame);
   }
   return { open(v) { from = fill; to = v ? 1 : 0; t0 = performance.now(); if (v) drops.forEach((d) => { d[2] = -9; }); if (!raf) raf = requestAnimationFrame(frame); } };
+}
+
+// ---- wash(): the water between pages. A wave runs out from the tap and covers the screen, then opens like a ripple on the next page.
+const WASH = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform vec2 uRes, uO; uniform float uTime, uIn, uOut;
+${CAUSTIC}
+float wob(vec2 d, float t, float r){ float a = atan(d.y,d.x); return (sin(a*3.+t*2.1)*.020 + sin(a*7.-t*2.7)*.009 + sin(a*13.+t*3.3)*.004)*smoothstep(.05,.8,r); }
+void main(){
+  float ar = uRes.x/uRes.y; vec2 q = vec2(v.x*ar, 1.-v.y), c = vec2(uO.x*ar, uO.y), m = vec2(.5*ar,.5);
+  float far = length(max(c, vec2(ar,1.)-c)) + .2, R = uIn*far, d = length(q-c), e = d + wob(q-c,uTime,R) - R;
+  float H = uOut*(length(m)+.35) - .04, d2 = length(q-m), h = H - d2 - wob(q-m,uTime,H);             // h > 0 is inside the hole
+  float body = smoothstep(.004,-.004,e) * smoothstep(.004,-.004,h);
+  float lip = exp(-e*e/.0010)*(1.-smoothstep(.9,1.,uIn)) + exp(-h*h/.0014)*smoothstep(0.,.06,uOut);
+  vec2 bend = normalize(q-c+1e-5)*exp(-e*e/.02)*.05 + normalize(q-m+1e-5)*exp(-h*h/.02)*.06*step(.001,uOut);
+  vec2 sw = vec2(sin(q.y*5.+uTime*.9), cos(q.x*6.-uTime*.8))*.03;
+  float c1 = caustic((q+sw+bend)*6.6, uTime*.6), c2 = caustic((q*1.7-sw+bend)*6.6+2., uTime*.42), dep = smoothstep(0.,1.,v.y);
+  vec3 col = mix(vec3(.014,.115,.200), vec3(.022,.275,.390), dep) + (c1*.28+c2*.10)*vec3(.50,.95,1.) + lip*vec3(.60,.92,1.)*(.35+.65*c1)*.8;
+  float ahead = 0.; for(int i=1;i<4;i++){ float k = e - float(i)*.055; ahead += exp(-k*k/.00006)*(.34-.09*float(i)); }  // thin rings ahead of the wave, and left in the hole
+  for(int i=1;i<4;i++){ float k = h - float(i)*.060; ahead += exp(-k*k/.00007)*(.34-.09*float(i))*step(.001,uOut); }
+  ahead *= (1.-body)*smoothstep(0.,.1,uIn);
+  o = vec4(col*body + vec3(.70,.95,1.)*ahead, body + ahead*.5);
+}`;
+export function wash(reduced = false) {
+  if (window.__acpWash) return window.__acpWash;
+  const box = document.createElement('div'), cv = document.createElement('canvas'), lg = document.createElement('img'); box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;visibility:hidden;pointer-events:none'; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+  lg.alt = ''; lg.style.cssText = 'position:absolute;left:50%;top:50%;width:min(230px,52vw);height:auto;translate:-50% -50%;opacity:0;transition:opacity .3s'; box.append(cv, lg); document.documentElement.append(box);
+  const s = reduced ? null : setup(cv, { alpha: true, premultipliedAlpha: true }); let P = null; if (s) try { P = s.prog(WASH); } catch (e) { console.warn('water', e); }
+  let raf = 0, i0 = 0, o0 = 0, at = [.5, .5], cin = 0, full = null, guard, slow; const IN = 620, OUT = 950;
+  const plain = (v) => { box.style.transition = 'opacity .25s'; box.style.background = '#0b3a52'; box.style.opacity = v; };
+  function frame(now) {
+    raf = 0; s.size(1.25); const { gl } = s; if (!cin) cin = lim((now - i0) / IN, 0, 1); else if (i0) cin = Math.max(cin, lim((now - i0) / IN, 0, 1));
+    const k = cin, u = o0 ? lim((now - o0) / OUT, 0, 1) : 0;
+    gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(P.p); gl.uniform2f(P.u.uRes, cv.width, cv.height); gl.uniform2f(P.u.uO, ...at); gl.uniform1f(P.u.uTime, now / 1000 % 600);
+    gl.uniform1f(P.u.uIn, k * k * (1.6 - .6 * k)); gl.uniform1f(P.u.uOut, u * u * (2.2 - 1.2 * u)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (k >= 1) { full?.(); full = null; } if (u >= 1) return hide(); raf = requestAnimationFrame(frame);
+  }
+  const hide = () => { box.style.visibility = 'hidden'; api.on = false; cin = o0 = i0 = 0; clearTimeout(guard); };
+  const begin = (instant) => {
+    api.on = true; o0 = 0; box.style.visibility = 'visible'; clearTimeout(guard); clearTimeout(slow); guard = setTimeout(() => api.open(), 9000); // never leave someone under water
+    slow = setTimeout(() => { if (lg.src) lg.style.opacity = 1; }, instant ? 250 : 750);
+    if (!P) { plain(1); setTimeout(() => { full?.(); full = null; }, 260); return; } cin = instant ? 1 : 0; i0 = instant ? 0 : performance.now(); if (!raf) raf = requestAnimationFrame(frame);
+  };
+  const api = window.__acpWash = {
+    on: false, logo(src) { if (src) lg.src = src; },
+    cover(x = .5, y = .5) { if (api.on) return Promise.resolve(); at = [x, y]; return new Promise((ok) => { full = ok; begin(false); }); },
+    fill() { if (!api.on) begin(true); },
+    open() { if (!api.on || o0) return; clearTimeout(slow); lg.style.opacity = 0; if (!P) { plain(0); setTimeout(hide, 280); o0 = 1; return; } cin = 1; o0 = performance.now(); if (!raf) raf = requestAnimationFrame(frame); },
+  };
+  addEventListener('pageshow', (e) => { if (e.persisted) api.open(); });
+  return api;
+}
+
+// ---- stories(): full-screen photos on one canvas. Each photo has its own slow camera move, and a ripple from the water carries you to the next one.
+const TALE = `#version 300 es
+precision highp float; in vec2 v; out vec4 o;
+uniform sampler2D uA, uB; uniform vec4 uVA, uVB; uniform vec2 uRes, uO; uniform float uT, uTime;
+${CAUSTIC}
+void main(){
+  float ar = uRes.x/uRes.y; vec2 s = vec2(v.x, 1.-v.y), q = vec2(s.x*ar, s.y), c = vec2(uO.x*ar, uO.y), n = q-c; float d = length(n), a = atan(n.y,n.x); n = normalize(n+1e-5);
+  float R = uT*(length(max(c, vec2(ar,1.)-c))+.55) - .06, live = step(.0005,uT)*step(uT,.9995);
+  float e = d + (sin(a*3.+uTime*1.2)*.024 + sin(a*7.-uTime*1.7)*.009)*smoothstep(.05,.8,R) - R;
+  float crest = exp(-e*e/.0030)*live, tail = sin(e*52.)*exp(min(e,0.)*5.5)*step(e,.02)*live*(1.-uT*.6);
+  vec2 off = n*(crest*.055 + tail*.013) / vec2(ar,1.);
+  vec3 A = texture(uA, uVA.xy + (s-.5+off)*uVA.zw).rgb, B = texture(uB, uVB.xy + (s-.5-off)*uVB.zw).rgb;
+  float in_ = smoothstep(.010,-.014,e), wet = (crest*.9 + exp(min(e,0.)*7.)*step(e,0.)*.35)*live;
+  float ca = wet > .01 ? caustic(q*7.+off*30., uTime*.6) : 0.;
+  o = vec4(mix(A,B,in_*step(.0005,uT)) + wet*ca*vec3(.45,.85,.95)*.55 + crest*vec3(.45,.80,.92)*.30 + max(0.,tail)*vec3(.5,.8,.9)*.10, 1.);
+}`;
+export function stories(canvas, shots, { reduced = false } = {}) {
+  const s = setup(canvas, { powerPreference: 'high-performance' }); if (!s) return null; const { gl, prog, size } = s; let P; try { P = prog(TALE); } catch (e) { console.warn('water', e); return null; }
+  const small = innerWidth < 760, tx = shots.map(() => null); let p = 0, to = 0, last = 0, raf = 0, vis = false, dead = false;
+  const load = (i) => {
+    if (!shots[i] || tx[i]) return; const k = tx[i] = { t: null }, im = new Image(); im.crossOrigin = 'anonymous'; im.src = small ? shots[i].s : shots[i].l;
+    im.decode().then(() => { if (dead || tx[i] !== k) return; k.r = im.naturalWidth / im.naturalHeight; k.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, k.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im);
+      for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); canvas.classList.add('on'); kick(); }).catch(() => { if (tx[i] === k) setTimeout(() => { tx[i] = null; }, 3000); });
+  };
+  const view = (i, l) => { // the part of the photo on screen: middle x and y, then width and height
+    const h = shots[i], r = tx[i].r, ra = canvas.width / canvas.height, z = mix(h.z[0], h.z[1], l), w = Math.min(1, ra / r) / z, t = Math.min(1, r / ra) / z;
+    return [lim(mix(h.f[0], h.f[2], l), w / 2, 1 - w / 2), lim(mix(h.f[1], h.f[3], l), t / 2, 1 - t / 2), w, t];
+  };
+  function frame(now) {
+    raf = 0; if (!vis || dead) return; size(1.6); const dt = Math.min(.1, (now - last) / 1000); last = now; p += (to - p) * (1 - Math.exp(-dt * 9)); if (Math.abs(to - p) < .0004 || Math.abs(to - p) > 2.5) p = to;
+    const i = lim(Math.floor(p), 0, shots.length - 1), f = p - i, j = Math.min(i + 1, shots.length - 1); // the photo holds, then the ripple takes the last part of the step
+    [i, j, j + 1, i - 1].forEach(load); tx.forEach((t, n) => { if (t?.t && Math.abs(n - i) > 3) { gl.deleteTexture(t.t); tx[n] = null; } });
+    let A = tx[i]?.t ? i : -1, B = tx[j]?.t ? j : -1, t = reduced ? 0 : ss(.56, 1, f); if (i === j) t = 0; if (A < 0) { A = B; t = 0; } if (B < 0) { B = A; t = 0; } if (A < 0) { return; }
+    const VA = view(A, A === i ? (f + .44) / 1.44 : 0), VB = view(B, B === i ? (f + .44) / 1.44 : lim((f - .56) / 1.44, 0, 1)), o = shots[A].o;
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(P.p); const u = P.u; [[A, 'uA'], [B, 'uB']].forEach(([n, k], x) => { gl.activeTexture(gl.TEXTURE0 + x); gl.bindTexture(gl.TEXTURE_2D, tx[n].t); gl.uniform1i(u[k], x); });
+    gl.activeTexture(gl.TEXTURE0); gl.uniform4f(u.uVA, ...VA); gl.uniform4f(u.uVB, ...VB); gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uO, lim((o[0] - VA[0]) / VA[2] + .5, .1, .9), lim((o[1] - VA[1]) / VA[3] + .5, .15, .85));
+    gl.uniform1f(u.uT, t); gl.uniform1f(u.uTime, now / 1000 % 600); gl.drawArrays(gl.TRIANGLES, 0, 3); if (p !== to || (t > 0 && t < 1)) kick(); // a still photo costs nothing
+  }
+  const kick = () => { if (!raf && !dead) raf = requestAnimationFrame(frame); };
+  new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) kick(); }, { rootMargin: '40% 0px' }).observe(canvas); addEventListener('resize', kick, { passive: true }); load(0); load(1);
+  return { set p(v) { to = v; kick(); }, jump(v) { p = to = v; kick(); }, stop() { dead = true; removeEventListener('resize', kick); }, get ready() { return !!tx[Math.floor(p)]?.t; } };
 }

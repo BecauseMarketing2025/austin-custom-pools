@@ -4,13 +4,15 @@ const V = new URL(import.meta.url).search;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
-export function start(root, host = null) {
+// Returns stop(), which takes everything down again. In Wix the pages change without a reload, so nothing may stay behind.
+export function start(root, host = null, hash = location.hash) {
+  const bye = new AbortController(), off = [], listen = (t, f, o = {}) => window.addEventListener(t, f, { signal: bye.signal, ...o });
   const $ = (s, e = root) => e.querySelector(s), $$ = (s, e = root) => [...e.querySelectorAll(s)];
   root.classList.add('js');
   const ticks = []; let queued = false;
   const tick = () => { queued = false; const y = scrollY, h = innerHeight; ticks.forEach((f) => f(y, h)); };
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
-  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask, { passive: true });
+  listen('scroll', ask, { passive: true }); listen('resize', ask, { passive: true });
   const prog = (el) => { const b = el.getBoundingClientRect(), d = b.height - innerHeight; return d > 0 ? clamp(-b.top / d) : 0; };
   const near = (el, m = 200) => { const b = el.getBoundingClientRect(); return b.bottom > -m && b.top < innerHeight + m; };
 
@@ -19,7 +21,7 @@ export function start(root, host = null) {
   if (!RM && matchMedia('(pointer:fine)').matches) {
     import('./vendor/lenis.mjs').then(({ default: Lenis }) => {
       lenis = new Lenis({ lerp: .115, wheelMultiplier: .95, prevent: (n) => n.closest?.('.mega,.drawer,dialog') });
-      const r = (t) => { lenis.raf(t); requestAnimationFrame(r); }; requestAnimationFrame(r);
+      if (bye.signal.aborted) return lenis.destroy(); const r = (t) => { if (bye.signal.aborted) return; lenis.raf(t); requestAnimationFrame(r); }; requestAnimationFrame(r); off.push(() => lenis.destroy());
     }).catch(() => {});
   }
   const go = (y) => (lenis ? lenis.scrollTo(y, { duration: 1.5 }) : scrollTo({ top: y, behavior: RM ? 'auto' : 'smooth' }));
@@ -48,7 +50,7 @@ export function start(root, host = null) {
   });
   if (hover) { hd.onpointerleave = () => { clearTimeout(tm); tm = setTimeout(() => show(null), 260); }; hd.onpointerenter = () => open && clearTimeout(tm); $$('.nav>a').forEach((a) => { a.onpointerenter = () => show(null); }); }
   hd.addEventListener('focusout', (e) => { if (open && e.relatedTarget && !hd.contains(e.relatedTarget)) show(null); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && (open || drawer.classList.contains('on'))) { const b = $(`.nav>button[data-m="${open}"]`) || burger; closeAll(); b.focus(); } });
+  listen('keydown', (e) => { if (e.key === 'Escape' && (open || drawer.classList.contains('on'))) { const b = $(`.nav>button[data-m="${open}"]`) || burger; closeAll(); b.focus(); } });
   burger.onclick = () => menu(!drawer.classList.contains('on'));
   $$('.mega').forEach((m) => $$('.ml', m).forEach((a, i) => { const f = () => $$('.mv img', m).forEach((g, j) => g.classList.toggle('on', i === j)); a.onpointerenter = f; a.onfocus = f; }));
 
@@ -104,8 +106,24 @@ export function start(root, host = null) {
   const J = $('.proj');
   if (J) {
     const t = $('.track', J), cards = $$('.card', J); let over = 0;
-    const fit = () => { over = innerWidth > 900 ? Math.max(0, t.scrollWidth - root.clientWidth) : 0; J.style.height = over ? `calc(100svh + ${over}px)` : ''; }; fit(); addEventListener('resize', fit); setTimeout(fit, 900);
+    const fit = () => { over = innerWidth > 900 ? Math.max(0, t.scrollWidth - root.clientWidth) : 0; J.style.height = over ? `calc(100svh + ${over}px)` : ''; }; fit(); listen('resize', fit); setTimeout(fit, 900);
     ticks.push(() => { if (!over || !near(J)) return; t.style.transform = `translate3d(${-over * prog(J)}px,0,0)`; cards.forEach((c) => { const b = c.getBoundingClientRect(); c.style.setProperty('--x', clamp((b.left + b.width / 2) / innerWidth * 2 - 1, -1, 1)); }); });
+  }
+
+  // ---- project stories: one pinned screen, one canvas, a ripple between photos
+  const Y = $('.tales');
+  if (Y && !RM) {
+    const figs = $$('figure', Y), n = figs.length, hs = $$('.tale>h1,.tale>h2', Y), of = figs.map((f) => hs.indexOf($('h1,h2', f.closest('.tale')))), cv = $('canvas', Y), pin = $('.pin', Y), hud = $('.hud', Y), rail = $$('.rail button', Y);
+    const ti = $('.ti', hud), ca = $('.ca', hud), caps = figs.map((f) => $('figcaption', f)); hs.forEach((e) => ti.append(e)); caps.forEach((e) => ca.append(e)); Y.classList.add('live'); Y.style.setProperty('--n', n);
+    let S = null, cur = -1; const first = rail.map((_, j) => of.indexOf(j + 1)), many = rail.map((_, j) => of.filter((x) => x === j + 1).length);
+    const plain = () => { Y.classList.add('flat'); figs.forEach((f) => { $('img', f).loading = 'eager'; }); };
+    import('./water.js' + V).then(({ stories }) => { S = bye.signal.aborted ? null : stories(cv, figs.map((f) => JSON.parse(f.dataset.o))); window.__acpTales = S; if (!S) return plain(); off.push(() => S.stop()); ask(); }).catch(plain);
+    ticks.push(() => {
+      if (!near(Y, innerHeight)) return; const p = prog(Y) * (n - .45), i = Math.min(n - 1, Math.floor(p + .2)); if (S) S.p = p;
+      if (i !== cur) { cur = i; figs.forEach((f, j) => f.classList.toggle('on', j === i)); caps.forEach((c, j) => { c.classList.toggle('on', j === i); c.classList.toggle('was', j < i); }); hs.forEach((h, j) => { h.classList.toggle('on', j === of[i]); h.classList.toggle('was', j < of[i]); }); rail.forEach((r, j) => r.setAttribute('aria-current', j + 1 === of[i] ? 'step' : 'false')); }
+      rail.forEach((r, j) => r.style.setProperty('--f', clamp((p + .2 - first[j]) / many[j])));
+    });
+    rail.forEach((r, j) => { r.onclick = () => go(absTop(Y) + (Y.offsetHeight - innerHeight) * (first[j] + .12) / (n - .45)); });
   }
 
   // ---- before and after
@@ -129,7 +147,7 @@ export function start(root, host = null) {
   });
 
   // ---- social: the word that changes, and two rows of posts that slide against each other
-  $$('.rot').forEach((e) => { const w = e.dataset.words.split('|'); let i = 0; if (!RM) setInterval(() => { if (document.hidden || !near(e)) return; e.classList.add('sw'); setTimeout(() => { i = (i + 1) % w.length; e.textContent = w[i]; e.classList.remove('sw'); }, 380); }, 2600); });
+  $$('.rot').forEach((e) => { const w = e.dataset.words.split('|'); let i = 0; if (!RM) { const iv = setInterval(() => { if (document.hidden || !near(e)) return; e.classList.add('sw'); setTimeout(() => { i = (i + 1) % w.length; e.textContent = w[i]; e.classList.remove('sw'); }, 380); }, 2600); off.push(() => clearInterval(iv)); } });
   $$('.dr').forEach((e) => { const d = +e.dataset.dir; ticks.push((y, h) => { if (RM || innerWidth <= 900) { e.style.transform = ''; return; } if (!near(e)) return; const b = e.getBoundingClientRect(), k = clamp((h - b.top) / (h + b.height)), o = Math.max(0, e.scrollWidth - root.clientWidth); e.style.transform = `translate3d(${-o * (d < 0 ? k : 1 - k)}px,0,0)`; }); });
 
   // ---- presentation: slides stack as you scroll; arrow keys and the buttons move one at a time
@@ -138,11 +156,11 @@ export function start(root, host = null) {
     const sl = [...$$('.slide', K), $('.quote')], bar = $('.dk'), num = $('span', bar), full = $('.df', bar); let at = 0;
     const tops = () => { let y = absTop(K); return sl.map((s) => { const t = y; y += s.offsetHeight; return t; }); }; // measured by height, because a pinned slide reports where it is stuck
     ticks.push((y, h) => { const t = tops(); at = t.reduce((n, v, i) => (y + h * .5 >= v ? i : n), 0); const s = `${at + 1} of ${sl.length}`; if (num.textContent !== s) num.textContent = s; bar.classList.toggle('off', y > t[t.length - 1] + h * .6); });
-    const pin = () => sl.slice(0, -1).forEach((s) => { s.style.top = Math.min(0, innerHeight - s.offsetHeight) + 'px'; }); pin(); addEventListener('resize', pin); addEventListener('load', pin); // a slide taller than the screen scrolls to its end before it pins
+    const pin = () => sl.slice(0, -1).forEach((s) => { s.style.top = Math.min(0, innerHeight - s.offsetHeight) + 'px'; }); pin(); listen('resize', pin); listen('load', pin); // a slide taller than the screen scrolls to its end before it pins
     const to = (d) => { const t = tops(); go(t[clamp(at + d, 0, sl.length - 1)]); };
     $('.dp', bar).onclick = () => to(-1); $('.dn', bar).onclick = () => to(1);
-    if (document.documentElement.requestFullscreen) { full.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; }); } else full.remove();
-    addEventListener('keydown', (e) => { if (!$('.lb').hidden || e.target.closest?.('input,textarea,select') || e.altKey || e.metaKey || e.ctrlKey) return; const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key]; if (d) { e.preventDefault(); to(d); } });
+    if (document.documentElement.requestFullscreen) { full.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; }, { signal: bye.signal }); } else full.remove();
+    listen('keydown', (e) => { if (!$('.lb').hidden || e.target.closest?.('input,textarea,select') || e.altKey || e.metaKey || e.ctrlKey) return; const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key]; if (d) { e.preventDefault(); to(d); } });
   }
 
   // ---- photo viewer
@@ -152,9 +170,25 @@ export function start(root, host = null) {
     const s = (n) => { i = (n + shots.length) % shots.length; im.src = shots[i].dataset.full; im.alt = shots[i].dataset.alt || ''; };
     shots.forEach((b, n) => { b.onclick = () => { back = b; s(n); lb.hidden = false; $('.x', lb).focus(); lenis?.stop(); }; });
     const x = () => { lb.hidden = true; back?.focus(); lenis?.start(); }; $('.x', lb).onclick = x; $('.pv', lb).onclick = () => s(i - 1); $('.nxr', lb).onclick = () => s(i + 1); lb.onclick = (e) => { if (e.target === lb) x(); };
-    addEventListener('keydown', (e) => { if (lb.hidden) return; if (e.key === 'Escape') x(); if (e.key === 'ArrowLeft') s(i - 1); if (e.key === 'ArrowRight') s(i + 1); if (e.key === 'Tab') { const b = $$('button', lb), k = b.indexOf(document.activeElement); e.preventDefault(); b[(k + (e.shiftKey ? 2 : 1)) % 3].focus(); } });
+    listen('keydown', (e) => { if (lb.hidden) return; if (e.key === 'Escape') x(); if (e.key === 'ArrowLeft') s(i - 1); if (e.key === 'ArrowRight') s(i + 1); if (e.key === 'Tab') { const b = $$('button', lb), k = b.indexOf(document.activeElement); e.preventDefault(); b[(k + (e.shiftKey ? 2 : 1)) % 3].focus(); } });
   }
   $$('[data-dialog]').forEach((b) => { b.onclick = () => $('#' + b.dataset.dialog).showModal(); });
+
+  // ---- water between the pages. In Wix the page code moves to the next page without a reload; elsewhere the browser does.
+  const sea = () => import('./water.js' + V).then(({ wash }) => { const w = wash(RM); w.logo($('.hd .logo img')?.src); return w; }), here = location.pathname;
+  const early = (e) => { const a = e.target.closest?.('a[href]'); if (a && host?.fetchPage && a.origin === location.origin && a.pathname !== here && !a.target) host.fetchPage(a.pathname); };
+  root.addEventListener('pointerover', early, { passive: true }); root.addEventListener('pointerdown', early, { passive: true });
+  root.addEventListener('click', async (e) => {
+    const a = e.target.closest('a[href]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || !/^http/.test(a.protocol) || RM) return;
+    if (a.pathname === here) { if (!a.hash) { e.preventDefault(); closeAll(); go(0); } return; }
+    e.preventDefault(); const url = a.href, inWix = host?.hasAttribute('nav');
+    try { await (await sea()).cover(e.detail ? e.clientX / innerWidth : .5, e.detail ? e.clientY / innerHeight : .5); } catch {}
+    const leave = () => { try { sessionStorage.acpWet = '1'; } catch {} location.href = url; }; if (!inWix) return leave();
+    window.__acpNext = { path: a.pathname, hash: a.hash }; host.dispatchEvent(new CustomEvent('acp-nav', { detail: { to: a.pathname + a.search } })); setTimeout(() => { if (!bye.signal.aborted) leave(); }, 3500);
+  });
+  listen('popstate', () => { if (host?.hasAttribute('nav') && location.pathname !== here && !RM) sea().then((w) => { if (!bye.signal.aborted) w.fill(); }).catch(() => {}); });
+  let wetIn = !!window.__acpWash?.on; try { wetIn ||= !!sessionStorage.acpWet; sessionStorage.removeItem('acpWet'); } catch {}
+  if (wetIn) sea().then(async (w) => { w.fill(); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1400))]); setTimeout(() => w.open(), 120); }).catch(() => {});
 
   // ---- quote form. In Wix the lead goes to the page code; it only says "sent" once Wix confirms it.
   $$('.form').forEach((f) => {
@@ -184,6 +218,10 @@ export function start(root, host = null) {
       } else if (parent !== window) { addEventListener('message', on); parent.postMessage({ type: 'acp-lead', id, lead }, '*'); } else done('preview');
     });
   }
-  tick(); addEventListener('load', ask); if (location.hash) { const t = $(location.hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
+  tick(); listen('load', ask); if (hash.length > 1) { const t = $(hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
+  return () => { // the next page is already on its way
+    bye.abort(); off.forEach((f) => f()); io.disconnect(); if (open || drawer.classList.contains('on')) closeAll(); if (window.__acpBuild) { window.__acpBuild.live = false; window.__acpBuild = null; } $$('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
+    setTimeout(() => $$('canvas').forEach((c) => c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()), 300);
+  };
 }
 if (!window.ACP_EMBED) { const r = document.querySelector('.acp'); if (r) start(r); }

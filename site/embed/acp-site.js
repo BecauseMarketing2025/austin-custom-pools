@@ -3,7 +3,8 @@
 // The page is picked from the address (/remodel loads remodel.html). The attribute page="remodel" forces one.
 (() => {
   const BASE = 'https://becausemarketing2025.github.io/austin-custom-pools/';
-  const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review', 'google', 'social', 'presentation'];
+  const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review', 'google', 'social', 'presentation', 'projects'];
+  const pages = new Map();
   if (customElements.get('acp-site')) return;
   customElements.define('acp-site', class extends HTMLElement {
     connectedCallback() {
@@ -15,8 +16,15 @@
         this.innerHTML = '<p style="padding:20vh 24px;color:#fff;font:18px/1.5 sans-serif;text-align:center">The page could not load. Please refresh, or call <a style="color:#f4b25f" href="tel:2813247200">281-324-7200</a>.</p>';
       });
     }
+    // Wix moves between pages without a reload and swaps this element. Moving it within a page also disconnects it for a moment, so check again.
+    disconnectedCallback() { setTimeout(() => { if (this.isConnected) return; this.started = false; this.stop?.(); this.stop = null; if (this.fit) removeEventListener('resize', this.fit); }, 120); }
+    // The page a visitor points at is fetched before they click. Always asks GitHub for the newest one.
+    fetchPage(path) {
+      const slug = path.split('/').filter(Boolean).pop() || '', page = PAGES.includes(slug) ? slug : 'index', had = pages.get(page); if (had) return had;
+      const p = fetch(`${BASE}${page}.html`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }); pages.set(page, p); p.catch(() => pages.delete(page)); return p;
+    }
     page() {
-      const slug = this.getAttribute('page') || location.pathname.split('/').filter(Boolean).pop() || '';
+      const slug = this.getAttribute('page') || (window.__acpNext?.path ?? location.pathname).split('/').filter(Boolean).pop() || '';
       return PAGES.includes(slug) ? slug : 'index';
     }
     // The Wix editor draws custom elements in a sandboxed frame that stretches to its content, where screen-height sections
@@ -35,25 +43,23 @@
         const full = document.documentElement.clientWidth, b = this.getBoundingClientRect();
         if (Math.abs(b.width - full) > 1 || Math.abs(b.left) > 1) { this.style.width = full + 'px'; this.style.marginLeft = -b.left + 'px'; }
       };
-      fit(); addEventListener('resize', fit);
+      fit(); this.fit = fit; addEventListener('resize', fit);
     }
     async load() {
       window.ACP_EMBED = true; // stops acp.js from starting itself when it is imported below
       const page = this.page();
-      const res = await fetch(`${BASE}${page}.html`, { cache: 'no-cache' }); // always ask GitHub for the newest page
-      if (!res.ok) throw new Error(res.status);
-      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const next = window.__acpNext; window.__acpNext = null; if (next) scrollTo({ top: 0, behavior: 'instant' });
+      const doc = new DOMParser().parseFromString(await this.fetchPage(page), 'text/html');
       const css = doc.querySelector('link[rel=stylesheet]').getAttribute('href'), js = doc.querySelector('script[type=module]').getAttribute('src');
-      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css });
-      const styled = new Promise((ok) => { link.onload = link.onerror = ok; }); document.head.append(link);
+      const styled = document.querySelector(`link[href="${BASE + css}"]`) ? 0 : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css, onload: ok, onerror: ok })); });
       const [{ start }] = await Promise.all([import(BASE + js), styled]); // both ready before anything shows, so a form can't be sent before its code is attached
       const root = document.importNode(doc.querySelector('.acp'), true);
       const rc = new URLSearchParams(location.search).get('rc'), q = rc ? `?rc=${encodeURIComponent(rc)}` : ''; // a Wix test site stays on the test site
       root.querySelectorAll('a[href]').forEach((a) => { // remodel.html becomes /remodel, so visitors move between real Wix pages
         const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1]) + q + (m[2] || ''));
       });
-      this.replaceChildren(root); this.unbox();
-      start(root, this);
+      if (!this.isConnected) return; this.replaceChildren(root); this.unbox();
+      this.stop = start(root, this, next ? next.hash : location.hash);
     }
   });
 })();
