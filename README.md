@@ -15,8 +15,8 @@
 `site/*.html` is generated. Do not edit it by hand.
 
 ## Connecting a Wix page
-1. Add > Embed code > Custom element. Server URL `https://becausemarketing2025.github.io/austin-custom-pools/embed/acp-site.js`, tag name `acp-site`, ID `acpSite`, width 100%, height auto.
-2. Add `wix/page-code.js` as the page code and `wix/backend/leads.web.js` as the backend file. Create the `Leads` collection described in that file.
+1. Add > Embed code > Custom element. Server URL `https://becausemarketing2025.github.io/austin-custom-pools/embed/acp-site.js`, tag name `acp-site`, width 100%, height auto, min height 100vh. The tag name only saves if you leave the box with Tab after typing it. New pages: duplicate an existing page and change its address, so the element keeps the ID `customElement1`.
+2. Put `wix/masterPage.js` in the site-wide code and `wix/backend/leads.web.js` as the backend file. Create the `Leads` collection described in that file.
 3. Keep the page address the same as today (`/remodel`, `/process` and so on). The element loads the matching page.
 
 Photos and the film stay in the client's Wix media library. The quote form never says "sent" until Wix confirms it saved.
