@@ -236,9 +236,9 @@ export function build(canvas) {
     const fl = .85 + Math.sin(time * 11) * .08 + Math.sin(time * 17.3) * .07; fires.forEach((e, i) => { e.material.opacity = dusk * fl; e.scale.y = e.scale.x * (1 + Math.sin(time * 9 + i) * .12); });
     pl[0].intensity = pl[1].intensity = Math.max(dusk * 16, test * 9); pl[2].intensity = pl[3].intensity = dusk * 13 * fl; pl[4].intensity = dusk * 14;
     // camera
-    const q = ease(p / 10), wide = W0 / H0 > 1.05, a = lerp(-.62, .42, q) + Math.sin(time * .15) * .015, el = lerp(.80, .40, ease((p - 5) / 5)), r = (wide ? lerp(45, 37, q) : lerp(84, 68, q)) * (wide && W0 / H0 < 1.6 ? 1.12 : 1);
+    const q = ease(p / 10), wide = W0 / H0 > 1.05, a = lerp(-.62, .42, q) + Math.sin(time * .15) * .015, el = lerp(.80, .40, ease((p - 5) / 5)), r = (wide ? lerp(45, 37, q) : lerp(84, 68, q)) * (wide ? clamp(1.26 * H0 / W0 / (W0 >= 2000 ? .63 : .69), 1, 1.32) : 1);
     cam.position.set(Math.sin(a) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(a) * Math.cos(el) * r); cam.lookAt(0, -.6, -.6);
-    if (wide) cam.setViewOffset(W0, H0, -W0 * .16, 0, W0, H0); else cam.setViewOffset(W0, H0, 0, H0 * .10, W0, H0);
+    if (wide) cam.setViewOffset(W0, H0, -W0 * (W0 >= 2000 ? .175 : .16), 0, W0, H0); else cam.setViewOffset(W0, H0, 0, H0 * .10, W0, H0);
   }
   function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w === W0 && h === H0) return; W0 = w; H0 = h; R.setPixelRatio(Math.min(devicePixelRatio || 1, w < 760 ? 1.5 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   function frame(now) { raf = 0; if (!live) return; size(); const dt = Math.min(.25, (now - tl) / 1000); tl = now; P += (target - P) * (1 - Math.exp(-dt * 8)); if (Math.abs(target - P) < .0005) P = target; pose(P, (now - t0) / 1000); R.render(S, cam); raf = requestAnimationFrame(frame); }
