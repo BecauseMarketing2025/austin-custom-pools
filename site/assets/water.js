@@ -65,7 +65,7 @@ void main(){
   float close = smoothstep(.55,.15,uCam.z);
   vec2 amb = vec2(sin(w.y*95.+uTime*1.3+sin(w.x*40.+uTime*.7)*1.6), cos(w.x*80.-uTime*1.1+sin(w.y*50.-uTime*.5)*1.4)) * .0011;
   vec3 col = photo(uv + (amb + g*.035)*m);
-  float ca = caustic(w*34. + g*3., uTime*.55);
+  float ca = m+crest > .01 ? caustic(w*34. + g*3., uTime*.55) : 0.;
   col += m*( ca*mix(.16,.26,close)*vec3(.55,.95,1.) + clamp(dot(g, vec2(-.6,-.8))*4.5,-.3,1.)*vec3(.62,.86,.95)*.7 );
 
   float glow = smoothstep(0.,.10,uOpen);                                  // the pool lights come on first
