@@ -35,7 +35,7 @@ export function start(root, host = null) {
   ticks.push((y) => { hd.classList.toggle('solid', y > 60); if (Math.abs(y - ly) > 6) { hd.classList.toggle('away', y > ly && y > innerHeight * .7); ly = y; } });
   const show = (id) => {
     clearTimeout(tm); open = id;
-    $$('.nav>button').forEach((b) => b.setAttribute('aria-expanded', b.dataset.m === id)); $$('.mega').forEach((m) => m.classList.toggle('on', m.id === 'm-' + id));
+    $$('.nav>[data-m]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.m === id)); $$('.mega').forEach((m) => m.classList.toggle('on', m.id === 'm-' + id));
     hd.classList.toggle('open', !!id || drawer.classList.contains('on'));
   };
   // the phone menu fills with water; the shader loads on the first touch of the button
@@ -44,13 +44,14 @@ export function start(root, host = null) {
   const menu = (v) => { wade().then(() => liq?.open(drawer.classList.contains('on'))); drawer.classList.toggle('on', v); hd.classList.toggle('dip', v); burger.setAttribute('aria-expanded', v); hd.classList.toggle('open', v); document.documentElement.style.overflow = v ? 'hidden' : ''; };
   const closeAll = () => { show(null); if (drawer.classList.contains('on')) menu(false); };
   const hover = matchMedia('(hover:hover)').matches;
-  $$('.nav>button').forEach((b) => {
-    b.onclick = (e) => show(open === b.dataset.m && !(hover && e.detail) ? null : b.dataset.m);
+  $$('.nav>[data-m]').forEach((b) => {
+    if (b.tagName === 'A') b.onkeydown = (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); show(b.dataset.m); } }; // Remodel and Financing go to their pages on a click
+    else b.onclick = (e) => show(open === b.dataset.m && !(hover && e.detail) ? null : b.dataset.m);
     if (hover) b.onpointerenter = () => { clearTimeout(tm); tm = setTimeout(() => show(b.dataset.m), open ? 40 : 110); };
   });
-  if (hover) { hd.onpointerleave = () => { clearTimeout(tm); tm = setTimeout(() => show(null), 260); }; hd.onpointerenter = () => open && clearTimeout(tm); $$('.nav>a').forEach((a) => { a.onpointerenter = () => show(null); }); }
+  if (hover) { hd.onpointerleave = () => { clearTimeout(tm); tm = setTimeout(() => show(null), 260); }; hd.onpointerenter = () => open && clearTimeout(tm); $$('.nav>a:not([data-m])').forEach((a) => { a.onpointerenter = () => show(null); }); }
   hd.addEventListener('focusout', (e) => { if (open && e.relatedTarget && !hd.contains(e.relatedTarget)) show(null); });
-  listen('keydown', (e) => { if (e.key === 'Escape' && (open || drawer.classList.contains('on'))) { const b = $(`.nav>button[data-m="${open}"]`) || burger; closeAll(); b.focus(); } });
+  listen('keydown', (e) => { if (e.key === 'Escape' && (open || drawer.classList.contains('on'))) { const b = $(`.nav>[data-m="${open}"]`) || burger; closeAll(); b.focus(); } });
   burger.onclick = () => menu(!drawer.classList.contains('on'));
   $$('.mega').forEach((m) => $$('.ml', m).forEach((a, i) => { const f = () => $$('.mv img', m).forEach((g, j) => g.classList.toggle('on', i === j)); a.onpointerenter = f; a.onfocus = f; }));
 
@@ -261,8 +262,10 @@ export function start(root, host = null) {
   root.addEventListener('pointerover', early, { passive: true }); root.addEventListener('pointerdown', early, { passive: true });
   if (HTMLScriptElement.supports?.('speculationrules') && !$('script[type=speculationrules]', document)) document.head.append(Object.assign(document.createElement('script'), { type: 'speculationrules', textContent: '{"prefetch":[{"source":"document","where":{"selector_matches":".acp a[href]:not([target])"},"eagerness":"moderate"}]}' })); // the browser fetches a page when you point at its link
   listen('click', async (e) => { // caught at the window, because Wix also acts on links it sees
-    const a = e.target.closest?.('a[href]'); if (!a || !root.contains(a) || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || !/^http/.test(a.protocol) || RM) return;
-    if (a.pathname === here) { if (!a.hash) { e.preventDefault(); e.stopImmediatePropagation(); closeAll(); go(0); } return; }
+    const a = e.target.closest?.('a[href]');
+    if (a?.dataset.m && !hover && root.contains(a) && open !== a.dataset.m) { e.preventDefault(); e.stopImmediatePropagation(); show(a.dataset.m); return; } // touch: the first tap opens the menu
+    if (!a || !root.contains(a) || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || !/^http/.test(a.protocol) || RM) return;
+    if (a.pathname === here) { if (!a.hash) { e.preventDefault(); e.stopImmediatePropagation(); closeAll(); go(0); } else { const t = $(a.hash); if (t) { e.preventDefault(); e.stopImmediatePropagation(); closeAll(); go(t.getBoundingClientRect().top + scrollY); } } return; }
     e.preventDefault(); e.stopImmediatePropagation(); const url = a.href;
     try { await (await sea()).cover(e.detail ? e.clientX / innerWidth : .5, e.detail ? e.clientY / innerHeight : .5); sessionStorage.acpWet = Date.now(); } catch {} location.href = url;
   }, { capture: true });

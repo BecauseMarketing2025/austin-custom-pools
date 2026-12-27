@@ -36,9 +36,9 @@
 .acp .logo{margin-right:auto;flex:none}.acp .logo img{width:clamp(150px,13vw,196px);height:auto}
 .acp .nav{display:flex;gap:clamp(4px,.6vw,10px);height:100%;align-items:center}
 .acp .nav>button,.acp .nav>a{padding:10px 14px;border-radius:99px;font-weight:500;font-size:16px;white-space:nowrap;transition:background .25s}
-.acp .nav>button:after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg;margin-left:9px;translate:0 -3px;transition:rotate .3s,translate .3s}
-.acp .nav>button[aria-expanded=true]:after{rotate:225deg;translate:0 1px}
-.acp .nav>:is(button,a):hover,.acp .nav>button[aria-expanded=true]{background:rgba(255,255,255,.13)}
+.acp .nav>[data-m]:after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg;margin-left:9px;translate:0 -3px;transition:rotate .3s,translate .3s}
+.acp .nav>[data-m][aria-expanded=true]:after{rotate:225deg;translate:0 1px}
+.acp .nav>:is(button,a):hover,.acp .nav>[data-m][aria-expanded=true]{background:rgba(255,255,255,.13)}
 .acp .hd .tel{font-weight:600;white-space:nowrap}.acp .hd .btn{min-height:46px;padding:0 22px;white-space:nowrap}
 .acp .burger{display:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.4);position:relative}
 .acp .burger:before,.acp .burger:after{content:"";position:absolute;left:14px;right:14px;height:1.5px;background:#fff;top:19px;transition:.35s var(--ease)}.acp .burger:after{top:26px}
