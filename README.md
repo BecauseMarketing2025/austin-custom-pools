@@ -6,7 +6,7 @@
 | --- | --- |
 | `build.py` | All page content: copy, photos, reviews, menu, form. Edit this, then run `python3 build.py` |
 | `site/assets/acp.css`, `acp.js` | Design and behaviour |
-| `site/assets/water.js` | Water shaders (WebGL): the aerial opening on Home, and the phone menu that fills with water |
+| `site/assets/water.js` | Water shaders (WebGL): the aerial opening on Home, the phone menu that fills with water, the water between pages, and the ripple between photos on Project stories |
 | `site/assets/build3d.js` | The 3D pool that builds as you scroll (three.js, all modelled in code) |
 | `site/embed/acp-site.js` | The `<acp-site>` custom element that runs these pages inside Wix |
 | `wix/` | Wix page code and backend code for the quote form |
