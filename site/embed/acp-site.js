@@ -3,7 +3,7 @@
 // The page is picked from the address (/remodel loads remodel.html). The attribute page="remodel" forces one.
 (() => {
   const BASE = 'https://becausemarketing2025.github.io/austin-custom-pools/';
-  const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review'];
+  const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review', 'google', 'social', 'presentation'];
   if (customElements.get('acp-site')) return;
   customElements.define('acp-site', class extends HTMLElement {
     connectedCallback() {
@@ -39,7 +39,8 @@
     }
     async load() {
       const page = this.page();
-      const res = await fetch(`${BASE}${page}.html`); if (!res.ok) throw new Error(res.status);
+      const res = await fetch(`${BASE}${page}.html`, { cache: 'no-cache' }); // always ask GitHub for the newest page
+      if (!res.ok) throw new Error(res.status);
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
       const css = doc.querySelector('link[rel=stylesheet]').getAttribute('href'), js = doc.querySelector('script[type=module]').getAttribute('src');
       const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css });

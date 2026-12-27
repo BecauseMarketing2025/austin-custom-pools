@@ -124,6 +124,23 @@ export function start(root, host = null) {
     [amt, yr, rt].forEach((r) => { r.oninput = f; }); f();
   });
 
+  // ---- social: the word that changes, and two rows of posts that slide against each other
+  $$('.rot').forEach((e) => { const w = e.dataset.words.split('|'); let i = 0; if (!RM) setInterval(() => { if (document.hidden || !near(e)) return; e.classList.add('sw'); setTimeout(() => { i = (i + 1) % w.length; e.textContent = w[i]; e.classList.remove('sw'); }, 380); }, 2600); });
+  $$('.dr').forEach((e) => { const d = +e.dataset.dir; ticks.push((y, h) => { if (RM || innerWidth <= 900) { e.style.transform = ''; return; } if (!near(e)) return; const b = e.getBoundingClientRect(), k = clamp((h - b.top) / (h + b.height)), o = Math.max(0, e.scrollWidth - root.clientWidth); e.style.transform = `translate3d(${-o * (d < 0 ? k : 1 - k)}px,0,0)`; }); });
+
+  // ---- presentation: slides stack as you scroll; arrow keys and the buttons move one at a time
+  const K = $('.deck');
+  if (K) {
+    const sl = [...$$('.slide', K), $('.quote')], bar = $('.dk'), num = $('span', bar), full = $('.df', bar); let at = 0;
+    const tops = () => { let y = absTop(K); return sl.map((s) => { const t = y; y += s.offsetHeight; return t; }); }; // measured by height, because a pinned slide reports where it is stuck
+    ticks.push((y, h) => { const t = tops(); at = t.reduce((n, v, i) => (y + h * .5 >= v ? i : n), 0); const s = `${at + 1} of ${sl.length}`; if (num.textContent !== s) num.textContent = s; bar.classList.toggle('off', y > t[t.length - 1] + h * .6); });
+    const pin = () => sl.slice(0, -1).forEach((s) => { s.style.top = Math.min(0, innerHeight - s.offsetHeight) + 'px'; }); pin(); addEventListener('resize', pin); addEventListener('load', pin); // a slide taller than the screen scrolls to its end before it pins
+    const to = (d) => { const t = tops(); go(t[clamp(at + d, 0, sl.length - 1)]); };
+    $('.dp', bar).onclick = () => to(-1); $('.dn', bar).onclick = () => to(1);
+    if (document.documentElement.requestFullscreen) { full.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; }); } else full.remove();
+    addEventListener('keydown', (e) => { if (!$('.lb').hidden || e.target.closest?.('input,textarea,select') || e.altKey || e.metaKey || e.ctrlKey) return; const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key]; if (d) { e.preventDefault(); to(d); } });
+  }
+
   // ---- photo viewer
   const lb = $('.lb'), shots = $$('[data-full]');
   if (shots.length) {
@@ -138,7 +155,7 @@ export function start(root, host = null) {
   // ---- quote form. In Wix the lead goes to the page code; it only says "sent" once Wix confirms it.
   $$('.form').forEach((f) => {
     const st = $$('fieldset', f), nx = $('.next', f), bk = $('.bk', f), msg = $('.msg', f); let i = 0;
-    const s = (n) => { i = n; st.forEach((x, j) => { x.hidden = j !== i; }); bk.hidden = !i; nx.textContent = i === st.length - 1 ? 'Get my free quote' : 'Next'; msg.textContent = ''; };
+    const s = (n) => { i = n; st.forEach((x, j) => { x.hidden = j !== i; }); bk.hidden = !i; nx.textContent = i === st.length - 1 ? f.dataset.cta || 'Get my free quote' : 'Next'; msg.textContent = ''; };
     const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('bad', !!bad); };
     bk.onclick = () => s(i - 1); s(0);
     f.onsubmit = async (e) => {
