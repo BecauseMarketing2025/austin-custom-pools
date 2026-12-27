@@ -25,6 +25,18 @@
       const f = Object.assign(document.createElement('iframe'), { src: `${BASE}${this.page()}.html`, title: 'Preview' });
       f.style.cssText = `display:block;width:100%;height:${Math.max(700, innerHeight)}px;border:0`; this.replaceChildren(f);
     }
+    // Wix wraps the element in boxes that can clip and cap it. overflow:hidden stops the pinned scroll scenes, and sections stop at a maximum width.
+    unbox() {
+      for (let e = this.parentElement; e && e !== document.body; e = e.parentElement) {
+        const c = getComputedStyle(e); if (/hidden|auto|scroll/.test(c.overflowX + c.overflowY) && e.scrollHeight <= e.clientHeight + 1) e.style.overflow = 'clip';
+      }
+      const fit = () => {
+        this.style.width = '100%'; this.style.marginLeft = '0px';
+        const full = document.documentElement.clientWidth, b = this.getBoundingClientRect();
+        if (Math.abs(b.width - full) > 1 || Math.abs(b.left) > 1) { this.style.width = full + 'px'; this.style.marginLeft = -b.left + 'px'; }
+      };
+      fit(); addEventListener('resize', fit);
+    }
     async load() {
       const page = this.page();
       const res = await fetch(`${BASE}${page}.html`); if (!res.ok) throw new Error(res.status);
@@ -36,7 +48,7 @@
       root.querySelectorAll('a[href]').forEach((a) => { // remodel.html becomes /remodel, so visitors move between real Wix pages
         const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1]) + (m[2] || ''));
       });
-      this.replaceChildren(root); window.ACP_EMBED = true;
+      this.replaceChildren(root); window.ACP_EMBED = true; this.unbox();
       (await import(BASE + js)).start(root, this);
     }
   });
