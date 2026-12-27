@@ -1,6 +1,6 @@
 // <acp-site>: runs the GitHub-hosted Austin Custom Pools page inside a Wix page.
 // In Wix Studio: Add > Embed code > Custom element, server URL = this file, tag name = acp-site.
-// The page is picked from the address (/remodel loads remodel.html). Set the attribute page="remodel" to force one.
+// The page is picked from the address (/remodel loads remodel.html). The attribute page="remodel" forces one.
 (() => {
   const BASE = 'https://becausemarketing2025.github.io/austin-custom-pools/';
   const PAGES = ['new-construction', 'remodel', '3d-designs', 'features', 'process', 'financing', 'about-us', 'testimonials', 'review'];
@@ -8,15 +8,25 @@
   customElements.define('acp-site', class extends HTMLElement {
     connectedCallback() {
       if (this.started) return; this.started = true;
+      if (location.hostname === 'static.parastorage.com') return this.preview();
       this.style.cssText += ';display:block;width:100%;height:auto;min-height:100vh;background:#061a2e';
       this.load().catch((e) => {
         console.error('acp-site', e);
         this.innerHTML = '<p style="padding:20vh 24px;color:#fff;font:18px/1.5 sans-serif;text-align:center">The page could not load. Please refresh, or call <a style="color:#f4b25f" href="tel:2813247200">281-324-7200</a>.</p>';
       });
     }
-    async load() {
+    page() {
       const slug = this.getAttribute('page') || location.pathname.split('/').filter(Boolean).pop() || '';
-      const page = PAGES.includes(slug) ? slug : 'index';
+      return PAGES.includes(slug) ? slug : 'index';
+    }
+    // The Wix editor draws custom elements in a sandboxed frame that stretches to its content, where screen-height sections
+    // would grow forever. There the page gets its own scrolling frame. The address isn't known either, so set page="remodel" to see that page.
+    preview() {
+      const f = Object.assign(document.createElement('iframe'), { src: `${BASE}${this.page()}.html`, title: 'Preview' });
+      f.style.cssText = `display:block;width:100%;height:${Math.max(700, innerHeight)}px;border:0`; this.replaceChildren(f);
+    }
+    async load() {
+      const page = this.page();
       const res = await fetch(`${BASE}${page}.html`); if (!res.ok) throw new Error(res.status);
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
       const css = doc.querySelector('link[rel=stylesheet]').getAttribute('href'), js = doc.querySelector('script[type=module]').getAttribute('src');
