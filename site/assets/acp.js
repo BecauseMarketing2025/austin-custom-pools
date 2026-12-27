@@ -216,6 +216,44 @@ export function start(root, host = null) {
   let wet = 0; try { wet = +sessionStorage.acpWet || 0; sessionStorage.removeItem('acpWet'); } catch {}
   const seen = () => { root.style.visibility = ''; }; if (Date.now() - wet < 15000) { root.style.visibility = 'hidden'; setTimeout(seen, 2500); sea().then(async (w) => { w.fill(); requestAnimationFrame(() => requestAnimationFrame(seen)); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1200))]); setTimeout(() => w.open(), 160); }).catch(seen); }
 
+  // ---- Home: finished designs, each one opening over the last like a drop in the water
+  $$('.dzh').forEach((e) => { const im = $$('.dim img', e); let i = 0, z = 2, vis = false, t = 0; const load = (n) => { const g = im[n]; if (!g.src) g.src = new URL((innerWidth < 760 ? g.dataset.a.replace('.', 'm.') : g.dataset.a) + V, BASE).href; return g.decode().catch(() => {}); };
+    const next = () => { if (!vis || bye.signal.aborted) return; const n = (i + 1) % im.length; load(n).then(() => { if (!vis) return; const g = im[n]; g.style.zIndex = z++; if (g.animate) g.animate([{ clipPath: 'circle(0% at 50% 62%)' }, { clipPath: 'circle(120% at 50% 62%)' }], { duration: 1500, easing: 'cubic-bezier(.6,0,.2,1)' }); i = n; }); };
+    const o = new IntersectionObserver(([x]) => { vis = x.isIntersecting; clearInterval(t); if (vis) { load(0); if (!RM) { load(1); t = setInterval(next, 3400); } } }, { rootMargin: '30% 0px' }); o.observe(e); off.push(() => { o.disconnect(); clearInterval(t); }); });
+
+  // ---- Design your pool
+  let mine = null; const Dz = $('.dz');
+  if (Dz) {
+    const FT = { rect: [33, 16], free: [34, 18], ell: [33, 22], lap: [41, 10] }, K = { s: .84, m: 1, l: 1.15 }, inp = $$('input', Dz), cv = $('canvas', Dz), stage = $('.dst', Dz), wide = () => innerWidth > 900;
+    const name = (k, v) => { const x = inp.find((n) => n.name === 'dz-' + k && n.value === v); return x ? $('span', x.closest('label')).textContent : ''; };
+    const read = () => { const s = {}; inp.forEach((x) => { const k = x.name.slice(3); if (x.type === 'checkbox') s[x.value] = x.checked; else if (x.checked) s[k] = x.value; }); s.night = s.night === '1'; return s; };
+    const write = (s) => { inp.forEach((x) => { const k = x.name.slice(3); x.checked = x.type === 'checkbox' ? !!s[x.value] : k === 'night' ? s.night === (x.value === '1') : s[k] === x.value; }); };
+    const KEYS = ['shape', 'size', 'water', 'spa', 'fall', 'deck', 'light'], code = (s) => [...KEYS.map((k) => s[k]), (s.ledge ? 'l' : '') + (s.fire ? 'f' : '') + (s.kitchen ? 'k' : '') + (s.night ? 'n' : 'd')].join('-');
+    const parse = (c) => { const p = String(c || '').split('-'); if (p.length !== 8 || !KEYS.every((k, i) => name(k, p[i]))) return null; const s = {}; KEYS.forEach((k, i) => { s[k] = p[i]; }); return Object.assign(s, { ledge: /l/.test(p[7]), fire: /f/.test(p[7]), kitchen: /k/.test(p[7]), night: /n/.test(p[7]) }); };
+    const link = () => { const u = new URL(location.href); u.hash = ''; u.searchParams.set('pool', code(S)); return u.href; };
+    let S = read(), D = null; try { S = parse(new URLSearchParams(location.search).get('pool')) || parse(localStorage.getItem('acpPool')) || S; } catch {} write(S);
+    const lower = (t) => t[0].toLowerCase() + t.slice(1);
+    const words = () => { const [w, h] = FT[S.shape].map((n) => Math.round(n * K[S.size])), a = [`${name('shape', S.shape)} pool, about ${w} by ${h} feet, with ${lower(name('water', S.water))} water`]; const f = []; if (S.spa !== 'none') f.push(`a ${lower(name('spa', S.spa))} spa`); if (S.fall !== 'none') f.push({ sheer: 'a stone wall waterfall', rock: 'a boulder waterfall', jets: 'deck jets' }[S.fall]); if (S.ledge) f.push('a tanning ledge'); if (S.fire) f.push('fire bowls'); if (S.kitchen) f.push('a covered kitchen'); f.push(`${{ trav: 'a travertine deck', gray: 'gray pavers', turf: 'pavers set in turf' }[S.deck]}`);
+      return `${a[0]}, ${f.length > 1 ? f.slice(0, -1).join(', ') + ' and ' + f[f.length - 1] : f[0]}.`; };
+    const chip = document.createElement('p'); chip.className = 'mine'; $('.form')?.prepend(chip);
+    const show = () => { $$('input[name="dz-size"]', Dz).forEach((x) => { const l = $('span', x.parentNode); l.dataset.n ??= l.textContent; l.innerHTML = `${l.dataset.n}<small>${FT[S.shape].map((n) => Math.round(n * K[x.value])).join(' \u00d7 ')} ft</small>`; }); const w = words(); $('.ds', Dz).textContent = w; chip.innerHTML = '<b>Your design</b>'; chip.append(w); Dz.classList.toggle('nt', S.night); mine = { text: () => `Design: ${words()} See it: ${link()}`, light: S.light }; };
+    const put = (s) => { S = s; try { localStorage.setItem('acpPool', code(S)); } catch {} show(); D?.set({ ...S }); };
+    Dz.addEventListener('change', (e) => { const s = read(); if (e.target.name === 'dz-light' && !s.night) { s.night = true; write(s); } put(s); });
+    const views = $$('.dv button', Dz), view = (v) => { D?.view(v); views.forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v)); }; views.forEach((b) => { b.onclick = () => view(b.dataset.v); });
+    const tabs = $$('[role=tab]', Dz), pane = (i, f) => { tabs.forEach((b, j) => { b.setAttribute('aria-selected', i === j); b.tabIndex = i === j ? 0 : -1; $('#dp' + j, Dz).hidden = i !== j; }); if (f) tabs[i].focus({ preventScroll: true }); tabs[i].parentNode.scrollTo({ left: tabs[i].offsetLeft - 40, behavior: 'smooth' }); };
+    tabs.forEach((b, i) => { b.tabIndex = i ? -1 : 0; b.onclick = () => pane(i); b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); pane((i + d + tabs.length) % tabs.length, true); } }; });
+    $('[data-a=mix]', Dz).onclick = () => { const any = (k) => { const v = inp.filter((x) => x.name === 'dz-' + k).map((x) => x.value); return v[Math.floor(Math.random() * v.length)]; }; let s; do { s = { ...S, shape: any('shape'), water: any('water'), spa: any('spa'), fall: any('fall'), deck: any('deck'), light: any('light'), ledge: Math.random() > .3, fire: Math.random() > .4, kitchen: Math.random() > .5 }; } while (s.shape === S.shape); write(s); put(s); };
+    $('[data-a=share]', Dz).onclick = async (e) => { const b = e.currentTarget, u = link(), say = (t) => { b.textContent = t; setTimeout(() => { b.textContent = 'Share it'; }, 2200); }; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'My pool design', url: u }); else { await navigator.clipboard.writeText(u); say('Link copied'); } } catch (x) { if (x.name !== 'AbortError') prompt('Copy this link', u); } };
+    $('.df2 .btn', Dz).addEventListener('click', () => { const f = $('.form'); if (!f?.elements.project) return; const r = $$('input[name=project]', f); if (!r.some((x) => x.checked)) r[0].checked = true; const on = { Spa: S.spa !== 'none', 'Tanning ledge': S.ledge, Waterfall: S.fall === 'sheer' || S.fall === 'rock', 'Fire feature': S.fire, 'Outdoor kitchen': S.kitchen, 'Color lighting': S.night && S.light !== 'white' }; $$('input[name=features]', f).forEach((x) => { if (x.value in on) x.checked = on[x.value]; }); });
+    show(); const no = () => { $('.dno', Dz).hidden = false; Dz.classList.add('flat'); };
+    import('./design.js' + V).then(({ design }) => { if (bye.signal.aborted) return; try { D = design(cv, { ...S }, { reduced: RM }); } catch (e) { console.warn('3D yard not available', e); return no(); }
+      const fit = () => D.side(wide() ? 210 / innerWidth : 0); fit(); listen('resize', fit); const o = new IntersectionObserver(([x]) => { D.live = x.isIntersecting; }); o.observe(cv); off.push(() => { o.disconnect(); D.dispose(); }); window.__acpYard = D;
+      let p = null; cv.addEventListener('pointerdown', (e) => { p = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); });
+      cv.addEventListener('pointermove', (e) => { if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.m += Math.abs(dx) + Math.abs(dy); if (p.m < 6) return; D.turn(dx / cv.clientWidth, e.pointerType === 'mouse' ? dy / cv.clientHeight : 0); p.x = e.clientX; p.y = e.clientY; views.forEach((b) => b.setAttribute('aria-pressed', false)); });
+      cv.addEventListener('pointerup', (e) => { const b = cv.getBoundingClientRect(); if (p && p.m < 6) D.tap((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); p = null; }); cv.addEventListener('pointercancel', () => { p = null; });
+    }).catch((e) => { console.warn(e); no(); });
+  }
+
   // ---- quote form. In Wix the lead goes to the page code; it only says "sent" once Wix confirms it.
   $$('.form').forEach((f) => {
     const st = $$('fieldset', f), nx = $('.next', f), bk = $('.bk', f), msg = $('.msg', f); let i = 0;
@@ -227,7 +265,7 @@ export function start(root, host = null) {
       if (i < st.length - 1) { if (!i && !f.elements.project.value) return say('Pick one to continue.', true); s(i + 1); $('input,textarea', st[i]).focus({ preventScroll: true }); return; }
       const bad = $$('input,textarea', st[i]).find((x) => !x.checkValidity()); if (bad) { bad.focus(); return say(bad.type === 'email' ? 'Check the email address.' : 'Fill in your name, email and phone so we can reach you.', true); }
       const d = new FormData(f); if (d.get('website')) return; // honeypot
-      const lead = { project: d.get('project'), features: d.getAll('features').join(', '), firstName: d.get('firstName').trim(), lastName: d.get('lastName').trim(), email: d.get('email').trim(), phone: d.get('phone').trim(), message: d.get('message').trim(), page: location.pathname };
+      const lead = { project: d.get('project'), features: d.getAll('features').join(', '), firstName: d.get('firstName').trim(), lastName: d.get('lastName').trim(), email: d.get('email').trim(), phone: d.get('phone').trim(), message: (mine ? mine.text() + '\n\n' : '') + d.get('message').trim().slice(0, mine ? 1000 : 1500), page: location.pathname };
       nx.disabled = true; say('Sending\u2026'); const r = await send(lead); nx.disabled = false;
       if (r === 'ok') { f.innerHTML = '<h3 tabindex="-1">Got it. We\u2019ll be in touch within 24 hours.</h3><p style="margin-top:12px">If you\u2019d rather talk now, call <a class="tl" href="tel:2813247200">281-324-7200</a>.</p>'; $('h3', f).focus(); }
       else say(r === 'preview' ? 'This is a preview, so nothing was sent. The form goes live with the Wix site.' : 'That didn\u2019t go through. Please call 281-324-7200 and we\u2019ll take it from there.', r !== 'preview');
@@ -244,7 +282,7 @@ export function start(root, host = null) {
       } else if (parent !== window) { addEventListener('message', on); parent.postMessage({ type: 'acp-lead', id, lead }, '*'); } else done('preview');
     });
   }
-  tick(); listen('load', ask); if (location.hash.length > 1) { const t = $(location.hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
+  tick(); listen('load', ask); if (/^#[\w-]+$/.test(location.hash)) { const t = $(location.hash); t && setTimeout(() => go(t.getBoundingClientRect().top + scrollY), 400); }
   return () => { // the element left the page
     bye.abort(); off.forEach((f) => f()); io.disconnect(); if (open || drawer.classList.contains('on')) closeAll(); if (window.__acpBuild) { window.__acpBuild.live = false; window.__acpBuild = null; } $$('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
     setTimeout(() => $$('canvas').forEach((c) => c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()), 300);
