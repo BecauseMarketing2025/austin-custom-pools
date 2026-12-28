@@ -61,6 +61,8 @@ export function start(root, host = null) {
   burger.onclick = () => menu(!drawer.classList.contains('on'));
   $$('.mega').forEach((m) => $$('.ml', m).forEach((a, i) => { const f = () => $$('.mv>*', m).forEach((g, j) => g.toggleAttribute('data-on', i === j)); a.onpointerenter = f; a.onfocus = f; }));
 
+  $$('#m-areas .tn').forEach((a) => { const f = () => $$('#m-areas .tmap g[data-t]').forEach((g) => g.classList.toggle('on', g.dataset.t === a.dataset.t)); a.onpointerenter = f; a.onfocus = f; }); // the map lights up the town you point at
+
   // ---- small things: rings on buttons, reveals, lit words
   root.addEventListener('pointerenter', (e) => { const b = e.target.classList?.contains('btn') && e.target; if (!b || RM) return; const r = b.getBoundingClientRect(), i = document.createElement('i'); i.style.left = e.clientX - r.left + 'px'; i.style.top = e.clientY - r.top + 'px'; b.append(i); setTimeout(() => i.remove(), 820); }, true);
   const io = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -9% 0px' });
