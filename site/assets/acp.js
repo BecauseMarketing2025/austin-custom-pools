@@ -257,7 +257,7 @@ export function start(root, host = null) {
   $$('[data-dialog]').forEach((b) => { b.onclick = () => $('#' + b.dataset.dialog).showModal(); });
 
   // ---- water between the pages. Each page is a real page load in Wix, so the wave covers this one and the next one opens it again.
-  const sea = () => import('./water.js' + V).then(({ wash }) => { const w = wash(RM); w.logo($('.hd .logo img')?.src); return w; }), here = location.pathname;
+  const sea = () => import('./water.js' + V).then(({ wash }) => { const w = wash(RM); w.logo($('.hd .logo img')?.src, host?.mark); return w; }), here = location.pathname;
   const early = (e) => { const a = e.target.closest?.('a[href]'); if (a && host?.fetchPage && a.origin === location.origin && a.pathname !== here && !a.target) host.fetchPage(a.pathname); };
   root.addEventListener('pointerover', early, { passive: true }); root.addEventListener('pointerdown', early, { passive: true });
   if (HTMLScriptElement.supports?.('speculationrules') && !$('script[type=speculationrules]', document)) document.head.append(Object.assign(document.createElement('script'), { type: 'speculationrules', textContent: '{"prefetch":[{"source":"document","where":{"selector_matches":".acp a[href]:not([target])"},"eagerness":"moderate"}]}' })); // the browser fetches a page when you point at its link
@@ -269,8 +269,9 @@ export function start(root, host = null) {
     e.preventDefault(); e.stopImmediatePropagation(); const url = a.href;
     try { await (await sea()).cover(e.detail ? e.clientX / innerWidth : .5, e.detail ? e.clientY / innerHeight : .5); sessionStorage.acpWet = Date.now(); } catch {} location.href = url;
   }, { capture: true });
+  let yardOk = () => {}; const yardUp = $('.dz') ? new Promise((r) => { yardOk = r; setTimeout(r, 8000); }) : Promise.resolve();
   let wet = 0; try { wet = +sessionStorage.acpWet || 0; sessionStorage.removeItem('acpWet'); } catch {}
-  const seen = () => { root.style.visibility = ''; }; if (Date.now() - wet < 15000) { root.style.visibility = 'hidden'; setTimeout(seen, 2500); sea().then(async (w) => { w.fill(); requestAnimationFrame(() => requestAnimationFrame(seen)); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1200))]); setTimeout(() => w.open(), 160); }).catch(seen); }
+  const seen = () => { root.style.visibility = ''; }; if (Date.now() - wet < 15000) { root.style.visibility = 'hidden'; setTimeout(seen, 2500); sea().then(async (w) => { w.fill(!!host?.loaded); requestAnimationFrame(() => requestAnimationFrame(seen)); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1200))]); await yardUp; host?.loaded?.(); setTimeout(() => w.open(), 160); }).catch(() => { seen(); host?.loaded?.(); }); } else setTimeout(() => yardUp.then(() => host?.loaded?.())); // the loading logo goes when the page, or the 3D yard, is ready
 
   // ---- Home: finished designs, each one opening over the last like a drop in the water
   $$('img[data-ph]').forEach((m) => { m.loading = 'lazy'; const b = m.closest('[data-full]'); if (b) b.dataset.full = new URL(b.dataset.full + V, BASE).href; m.src = new URL((b || m.closest('.mv') || innerWidth < 500 ? m.dataset.a.replace('.', '-s.') : m.dataset.a) + V, BASE).href; }); // photos kept on GitHub, not in the Wix library
@@ -350,8 +351,8 @@ export function start(root, host = null) {
     const leave = () => { photo = null; bg.hidden = true; php.hidden = true; Dz.classList.remove('inyd'); D?.photo(null); view('yard'); pane(pane0); };
     file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || !D) return; if (bg.src) URL.revokeObjectURL(bg.src); bg.src = URL.createObjectURL(f); try { await bg.decode(); } catch { $('.dh p', Dz).textContent = 'That photo didn\u2019t open. Try a JPEG or PNG.'; return; } view('yard'); photo = bg; bg.hidden = false; php.hidden = false; Dz.classList.add('inyd'); P3.turn.value = 0; turn = 0; P3.hz.value = 40; P3.ht.value = 7; D.photo(null); D.photo({}); tune(); views.forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === 'photo')); $('.db', Dz).scrollTop = 0; };
     for (const k in P3) P3[k].addEventListener('input', tune); $('[data-a=done]', Dz).onclick = leave; $('[data-a=again]', Dz).onclick = () => file.click();
-    show(); const no = () => { $('.dno', Dz).hidden = false; Dz.classList.add('flat'); };
-    import('./design.js' + V).then(({ design }) => { if (bye.signal.aborted) return; try { D = design(cv, { ...S }, { reduced: RM }); } catch (e) { console.warn('3D yard not available', e); return no(); }
+    show(); const no = () => { yardOk(); $('.dno', Dz).hidden = false; Dz.classList.add('flat'); };
+    import('./design.js' + V).then(({ design }) => { if (bye.signal.aborted) return; try { D = design(cv, { ...S }, { reduced: RM }); } catch (e) { console.warn('3D yard not available', e); return no(); } D.onready = yardOk;
       const fit = () => D.side(wide() ? (innerWidth >= 2000 ? 247 : 210) / innerWidth : 0); fit(); listen('resize', fit); const o = new IntersectionObserver(([x]) => { D.live = x.isIntersecting; }); o.observe(cv); off.push(() => { o.disconnect(); D.dispose(); }); window.__acpYard = D;
       const spl = $('.dsp', Dz); D.onsplash = () => { spl.classList.remove('go'); void spl.offsetWidth; spl.classList.add('go'); }; D.ondone = () => view('yard');
       // handles on the pool for its length and width

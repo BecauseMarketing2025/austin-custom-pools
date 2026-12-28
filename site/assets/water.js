@@ -249,9 +249,9 @@ void main(){
 }`;
 export function wash(reduced = false) {
   if (window.__acpWash) return window.__acpWash;
-  const box = document.createElement('div'), cv = document.createElement('canvas'), lg = document.createElement('img'); box.setAttribute('aria-hidden', 'true');
+  const box = document.createElement('div'), cv = document.createElement('canvas'), lg = document.createElement('div'); box.setAttribute('aria-hidden', 'true');
   box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;visibility:hidden;pointer-events:none'; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
-  lg.alt = ''; lg.style.cssText = 'position:absolute;left:50%;top:50%;width:min(230px,52vw);height:auto;translate:-50% -50%;opacity:0;transition:opacity .3s'; box.append(cv, lg); document.documentElement.append(box);
+  lg.style.cssText = 'position:absolute;left:50%;top:50%;translate:-50% -50%;opacity:0;transition:opacity .3s'; box.append(cv, lg); document.documentElement.append(box);
   const s = reduced ? null : setup(cv, { alpha: true, premultipliedAlpha: true }); let P = null; if (s) try { P = s.prog(WASH); } catch (e) { console.warn('water', e); }
   let raf = 0, i0 = 0, o0 = 0, at = [.5, .5], cin = 0, full = null, guard, slow, leaving = false, deep = 0, last = 0; const IN = 620, OUT = 950;
   const plain = (v) => { box.style.transition = 'opacity .25s'; box.style.background = '#061a2e'; box.style.opacity = v; };
@@ -265,15 +265,15 @@ export function wash(reduced = false) {
   }
   const k1 = () => cin >= 1;
   const hide = () => { box.style.visibility = 'hidden'; api.on = false; cin = o0 = i0 = 0; clearTimeout(guard); };
-  const begin = (instant) => {
+  const begin = (instant, quiet) => {
     api.on = true; o0 = 0; box.style.visibility = 'visible'; clearTimeout(guard); clearTimeout(slow); guard = setTimeout(() => api.open(), 9000); // never leave someone under water
-    slow = setTimeout(() => { if (lg.src) lg.style.opacity = 1; }, instant ? 250 : 750);
+    slow = setTimeout(() => { if (!quiet) lg.style.opacity = 1; }, instant ? 250 : 750);
     if (!P) { plain(1); setTimeout(() => { full?.(); full = null; }, 260); return; } cin = deep = instant ? 1 : 0; leaving = !instant; last = performance.now(); i0 = instant ? 0 : last; if (!raf) raf = requestAnimationFrame(frame);
   };
   const api = window.__acpWash = {
-    on: false, logo(src) { if (src) lg.src = src; },
+    on: false, logo(src, mark) { if (mark) lg.innerHTML = mark; else if (src && !lg.firstChild) lg.append(Object.assign(document.createElement('img'), { src, alt: '', style: 'display:block;width:min(230px,52vw);height:auto' })); },
     cover(x = .5, y = .5) { if (api.on) return Promise.resolve(); at = [x, y]; return new Promise((ok) => { full = ok; begin(false); }); },
-    fill() { if (!api.on) begin(true); },
+    fill(quiet) { if (!api.on) begin(true, quiet); } /* quiet: the loading logo is already on screen */,
     open() { if (!api.on || o0) return; clearTimeout(slow); lg.style.opacity = 0; if (!P) { plain(0); setTimeout(hide, 280); o0 = 1; return; } cin = 1; leaving = false; o0 = performance.now(); if (!raf) raf = requestAnimationFrame(frame); },
   };
   addEventListener('pageshow', (e) => { if (e.persisted) api.open(); });

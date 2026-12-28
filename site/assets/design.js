@@ -356,11 +356,17 @@ export function design(canvas, first, { reduced = false } = {}) {
     const H = HITS[want.fall] || [], fk = v.fall[want.fall] || 0; U.hit.value.forEach((h, i) => { if (H[i]) h.set(A[2] + H[i][0], A[3] - .22 + H[i][1], fk > .8 ? (fk - .8) * 5 * (want.fall === 'jets' ? .55 : 1) : 0); else if (i === 3 && want.spa !== 'none' && want.fall !== 'jets') h.set(A[0], A[1] + 1.0, v.spa[want.spa] > .8 ? (v.spa[want.spa] - .8) * 4 : 0); else h.z = 0; });
     return busy;
   }
+  // Prepare every material in the background first. Drawing straight away would freeze the page, and the loading logo, while the graphics chip builds them one by one.
+  let warm = false; const ready = () => { if (warm) return; warm = true; if (live && !raf) { tl = performance.now(); raf = requestAnimationFrame(loop); } };
+  setTimeout(async () => {
+    const m = cam.layers.mask, pass = [() => { cam.layers.set(1); R.setRenderTarget(ref); return [S, cam]; }, () => { mir.layers.set(0); R.setRenderTarget(mrt); return [S, mir]; }, () => { cam.layers.mask = m; R.setRenderTarget(null); return [S, cam]; }];
+    try { if (!warm) { setTimeout(ready, 7000); pass.forEach((f) => R.compile(...f())); for (const f of pass) { if (warm) break; const p = R.compileAsync(...f()); cam.layers.mask = m; R.setRenderTarget(null); await p; } } } catch (e) { console.warn('yard', e); } cam.layers.mask = m; ready();
+  });
   let raf = 0, live = false, tl = 0, slow = 0, seen = 0, tm = 0;
   function loop(now) {
-    raf = 0; if (!live) return; size(); if (!W0) { raf = requestAnimationFrame(loop); return; } const ms = now - tl; tl = now; const dt = Math.min(.05, ms / 1000); tm += dt; U.t.value = tm; idle += dt * .4;
+    raf = 0; if (!live || !warm) return; size(); if (!W0) { raf = requestAnimationFrame(loop); return; } const ms = now - tl; tl = now; const dt = Math.min(.05, ms / 1000); tm += dt; U.t.value = tm; idle += dt * .4;
     if (dive) { dive.t += dt; if (dive.t >= SWIM) { dive = null; under = false; cam.near = .3; cam.fov = 32; cam.updateProjectionMatrix(); api.ondone?.(); } else if (under) deepAt(dive.t - dive.in); } const b = step(dt, tm); if (b || seen < 3) { R.shadowMap.needsUpdate = true; } seen++; const k = 1 - Math.exp(-dt * 5); eye = eye.map((e, i) => lerp(e, goal[i], reduced ? 1 : k)); pan = lerp(pan, panT, reduced ? 1 : k);
-    shoot(tm); if (seen === 1) for (const g of [...Object.values(spas), ...Object.values(F), ...fires, chairs, kit, ...EX.map((k) => X2[k])]) g.visible = true; /* draw everything once behind the cover, so nothing stutters the first time it is picked */ render(); if (seen === 3) canvas.classList.add('on'); api.onframe?.(); if (seen > 20 && ms < 200) { slow = slow * .95 + ms * .05; if (slow > 20 && dpr > .9) { dpr = Math.max(.9, dpr * .82); slow = 12; fitR(); } } // slower phones get a softer picture instead of a jerky one
+    shoot(tm); if (seen === 1) for (const g of [...Object.values(spas), ...Object.values(F), ...fires, chairs, kit, ...EX.map((k) => X2[k])]) g.visible = true; /* draw everything once behind the cover, so nothing stutters the first time it is picked */ render(); if (seen === 3) { canvas.classList.add('on'); api.onready?.(); } api.onframe?.(); if (seen > 20 && ms < 200) { slow = slow * .95 + ms * .05; if (slow > 20 && dpr > .9) { dpr = Math.max(.9, dpr * .82); slow = 12; fitR(); } } // slower phones get a softer picture instead of a jerky one
     raf = requestAnimationFrame(loop);
   }
   function deepAt(age) { // rays hang across the pool, bubbles burst at the dive and then thin out
@@ -385,7 +391,7 @@ export function design(canvas, first, { reduced = false } = {}) {
     zoom(f) { goal[2] = clamp(goal[2] * f, .5, 1.25); },
     tap(x, y) { ray.setFromCamera(new V2(x * 2 - 1, 1 - y * 2), cam); const p = ray.ray.intersectPlane(hitP, new V3()); if (p) { U.tap.value[ti++ % 6].set(p.x, p.z, U.t.value, 1); } },
     side(x) { panT = x; if (!seen) pan = x; }, up(x) { lift = x; },
-    get live() { return live; }, set live(x) { live = x; if (x && !raf) { tl = performance.now(); raf = requestAnimationFrame(loop); } },
+    get live() { return live; }, set live(x) { live = x; if (x && warm && !raf) { tl = performance.now(); raf = requestAnimationFrame(loop); } },
     still(s, view = 'yard', time = 4, at) { api.set(s); const vn = AIM[view]; aim = vn || null; tgt0 = false; goal = eye = Array.isArray(view) ? view : [...VIEWS[view]]; size(); pan = panT; for (let i = 0; i < 60; i++) step(.1, time); U.t.value = time; R.shadowMap.needsUpdate = true; if (at !== undefined) { dive = null; under = false; shoot(0); dive = { t: at, k: swimPath(), in: 0 }; cam.near = .06; cam.updateProjectionMatrix(); shoot(0); if (under) deepAt(2.6); } else shoot(0); render(); if (at !== undefined) { dive = null; under = false; } }, // for tests and pictures
     dispose() { live = false; ref.dispose(); mrt.dispose(); R.dispose(); },
   };
