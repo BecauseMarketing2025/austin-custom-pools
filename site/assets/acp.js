@@ -219,6 +219,17 @@ export function start(root, host = null) {
     const o = new IntersectionObserver(([x]) => { on = x.isIntersecting; if (on) go(); }); o.observe(Fd); off.push(() => { o.disconnect(); on = false; cancelAnimationFrame(raf); });
     fl.forEach((f, i) => f.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) scrollTo({ top: scrollY + Fd.getBoundingClientRect().top + (Fd.offsetHeight - innerHeight) * Math.min(1, (i + .35) / fl.length) }); }));
   }
+  // ---- one answer open at a time, for browsers that don't do it themselves
+  if (!('name' in HTMLDetailsElement.prototype)) $$('.fq details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) $$('details', d.parentNode).forEach((x) => { if (x !== d) x.open = false; }); }));
+  // ---- resurfacing: the cut-open pool keeps up with the step you're reading
+  const Rf = $('.rsf');
+  if (Rf) {
+    const li = $$('.rss>li'); let at = 0;
+    const step = (y, h) => { if (at && !near(Rf.closest('section'))) return; const b = innerWidth <= 900 ? Rf.getBoundingClientRect().bottom : 0, t = b > 0 && b < h ? b + (h - b) * .5 : h * .58;
+      const n = li.reduce((m, e, i) => (e.getBoundingClientRect().top < t ? i + 1 : m), 1); if (n === at) return; at = n; Rf.dataset.s = n; for (let i = 2; i <= li.length; i++) Rf.classList.toggle('d' + i, i <= n); li.forEach((e, i) => e.classList.toggle('on', i === n - 1)); };
+    ticks.push(step); step(scrollY, innerHeight);
+    const o = new IntersectionObserver(([x]) => Rf.classList.toggle('in', x.isIntersecting)); o.observe(Rf); off.push(() => o.disconnect());
+  }
   // ---- article drawings: they move only while on screen
   $$('.il').forEach((F) => {
     const o = new IntersectionObserver(([x]) => F.classList.toggle('in', x.isIntersecting), { threshold: .15 }); o.observe(F); off.push(() => o.disconnect());
