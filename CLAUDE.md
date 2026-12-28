@@ -6,3 +6,4 @@
 - Colour: deep #061a2e, ink #0c2740, limestone #e6ecee, ember #f4b25f (actions only). Type: Marcellus and Instrument Sans.
 - Town pages: one entry per town in `areas.py`, slug ending `-tx`. `build.py` makes `site/<slug>.html`, the "Areas we serve" page (`pools.html`) and `site/areas.json`; the Wix router `pools` (`wix/backend/routers.js`) serves them at `/pools/<slug>`, so a new town needs no Wix change. Permit rules carry their source in `src`; recheck them before editing. Don't claim finished jobs in a town unless Austin confirms.
 - Menu pictures load on first hover (`data-ms`), and the film poster loads when near. Keep Home light: its first view should ask for only two or three pictures.
+- Pool resurfacing page: `resurface.py`, served at `/pools/pool-resurfacing-houston-tx` by the same router. It isn't a town, so keep it out of `AREAS`. Its costs and lifespans are published national figures, never Austin's prices.
