@@ -2,6 +2,7 @@
 """Builds site/*.html from the content below. Run: python3 build.py"""
 import hashlib, html, json, pathlib, re
 from html.parser import HTMLParser
+import menuviz as viz
 
 ROOT = pathlib.Path(__file__).parent
 OUT = ROOT / 'site'
@@ -54,17 +55,23 @@ CALL = f'<a class="call" href="design-your-pool.html">{CALL_IMG}<span class="ctx
 CALL_S = f'<a class="call mini" href="design-your-pool.html">{CALL_IMG}<span class="ctx"><i>New</i><b>Design your pool in 3D</b></span></a>'
 def mega():
     def ml(i, href, t, d): return f'<a class="ml" style="--i:{i}" href="{href}"' + (' target="_blank" rel="noopener"' if href.startswith('http') else '') + f'><b>{t}</b><span>{d}</span>{ARW}</a>'
-    def view(ks): return '<div class="mv" aria-hidden="true">' + ''.join(('<img data-a="family.jpg" data-ph alt=""' if k == "family" else f'<img data-mb="{k}" alt=""' if k.endswith('.jpg') else f'<img src="{url(k,900,700)}" alt="" loading="lazy"') + (' class="on"' if i == 0 else '') + (' data-fit' if k == "family" else '') + '>' for i, k in enumerate(ks)) + '</div>'
+    def shot(k):
+        if k.startswith('<'): return k  # a designed picture from menuviz.py
+        if k == 'family': return '<img data-a="family.jpg" data-ph data-fit alt="">'
+        return f'<img data-mb="{k}" alt="">' if k.endswith('.jpg') else f'<img src="{url(k,900,700)}" alt="" loading="lazy">'
+    def view(ks): return '<div class="mv" aria-hidden="true">' + ''.join(re.sub('^<(\\w+)', r'<\1 data-on', shot(k)) if i == 0 else shot(k) for i, k in enumerate(ks)) + '</div>'
+    lyon, hfs = fit('lyon', 420, 120), fit('hfs', 420, 160)
+    three, price = viz.lenders(lyon, hfs), viz.cost()
     b = ml(0,'new-construction.html','New construction','Designed around your yard, from sketch to swim') + ml(1,'blog-pool-cost-houston.html','What a pool costs','Houston price ranges, explained') + ml(2,'process.html','The process','Design, permits and nine build stages') + ml(3,'3d-designs.html','3D designs','Walk your backyard before a shovel goes in') + ml(4,'new-construction.html#compare','Compare builders','Seven questions before the lowest bid') + ml(5,'projects.html','Project stories','Four finished pools, up close')
     a = ml(0,'about-us.html','Austin\u2019s story','The repairman who became a builder') + ml(1,'testimonials.html','Testimonials','Homeowners, in their own words') + ml(2,'review.html','Review us','Already swimming? Tell us how we did') + ml(3,'social.html','Social','Follow along for new designs and poolside fun') + ml(4,'pool-school.html','Pool School','How to look after your pool') + ml(5,'blog.html','Before you dig','Cost, permits, clay soil and more')
     r = ml(0,'remodel.html','Pool remodels','Bring an old pool back, or start it over') + ml(1,'remodel.html#before-after','Before and after','Real pools we remodeled. Drag to see') + ml(2,'process.html','Our process','Design, permits, then the work') + ml(3,'blog-signs-your-pool-needs-a-remodel.html','Signs it\u2019s time','How to tell a repair from a remodel') + ml(4,'features.html','What you can add','Hot tubs, waterfalls, fire and lights') + ml(5,'financing.html','Ways to pay','Three lenders and a payment calculator')
     m = ml(0,'financing.html#calculator','Payment calculator','See a rough monthly payment') + ml(1,'financing.html#lenders','Lending partners','Compare the three we trust') + ml(2,LENDERS['Lyon'],'Lyon Financial','Terms up to 20 years. Apply online') + ml(3,LENDERS['HFS'],'HFS Financial','Home improvement loans. Apply online') + ml(4,LENDERS['CBHOU'],'CBHOU pool loans','A loan just for pools. Apply online') + ml(5,'blog-pool-cost-houston.html','What a pool costs','Houston price ranges, explained')
     f = ''.join(f'<div class="mc" style="--i:{i}"><h3><a href="features.html#{n.lower()}">{n}</a></h3><ul>' + ''.join(f'<li>{x}</li>' for x in l[:6]) + '</ul></div>' for i, (n, _, _, l) in enumerate(FEATURES))
-    return (f'<div class="mega" id="m-build"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{b}</div>{view(["lawn3","blue3","rebar","r2","lawn","edge2"])}</div></div>'
-            f'<div class="mega" id="m-remodel"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{r}</div>{view(["grotto","a3","rebar","a1","scupper","blue3"])}</div></div>'
+    return (f'<div class="mega" id="m-build"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{b}</div>{view(["lawn3",price,"rebar","r2",viz.compare(),"edge2"])}</div></div>'
+            f'<div class="mega" id="m-remodel"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{r}</div>{view(["grotto",viz.before(url("b3",900,600),url("a3",900,600)),viz.steps(),viz.signs(url("b1",900,600)),"scupper",three])}</div></div>'
             f'<div class="mega" id="m-features"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links two">{f}</div>{view(["scupper"])}</div></div>'
-            f'<div class="mega" id="m-financing"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{m}</div>{view(["trav3","lawn2","edge2","fence3","blue2","lawn"])}</div></div>'
-            f'<div class="mega" id="m-about"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{a}</div>{view(["family","blue3","lawn2","menu-social.jpg","fence3","lake2"])}</div></div>')
+            f'<div class="mega" id="m-financing"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{m}</div>{view([viz.calc(),three,viz.lender("lyon",lyon,"Terms up to 20 years","More than 40 years of experience"),viz.lender("hfs",hfs,"Home improvement loans","Apply online"),viz.lender("cb","","Just for pools","A dedicated pool loan application"),price])}</div></div>'
+            f'<div class="mega" id="m-about"><div class="wrap cw">{CALL}</div><div class="wrap in"><div class="links">{a}</div>{view(["family",viz.quote("Austin is a \u201chands on\u201d remodeler and checked the progress every day.","Robert and Suzanne, Kingwood"),viz.stars(),"menu-social.jpg",viz.water(),"lake2"])}</div></div>')
 # The slim bar at the very top. Change PROMO_ID with the wording, so people who closed the old one see the new one. PROMO_OFF: pages without it.
 PROMO_ID, PROMO_OFF = 'pool3d', ('design-your-pool', 'google', 'presentation')
 PROMO = f'<aside class="pbar" data-id="{PROMO_ID}" aria-label="New on this site" hidden><a href="design-your-pool.html"><b>New</b><span class="pbl">Design your pool in 3D and see it in your yard</span><span class="pbs">Design your pool in 3D</span><u>Try it</u></a><button type="button" aria-label="Close this message"></button></aside>'

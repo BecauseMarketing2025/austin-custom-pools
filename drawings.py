@@ -3,9 +3,10 @@ def lb(x, y, t, c=''): return f'<span class="ilb {c}" style="left:{x}%;top:{y}%"
 def tg(a, b, ta, tb): return f'<div class="tg"><div class="tb2" role="group" aria-label="Choose what to show"><button type="button" aria-pressed="true">{a}</button><button type="button" aria-pressed="false">{b}</button></div><p class="on">{ta}</p><p>{tb}</p></div>'
 def box(kind, title, inner, cap=''): return f'<figure class="il il-{kind}" data-il="{kind}"><h3>{title}</h3>{inner}' + (f'<figcaption>{cap}</figcaption>' if cap else '') + '</figure>'
 
+RANGES = [('Simple gunite pool', 45, 65, '$45,000 to $65,000'), ('Pool with a spa', 65, 125, '$65,000 to $125,000'), ('Custom pool, upgraded features', 100, 175, '$100,000 to $175,000'), ('Large project, premium finishes', 175, 220, '$175,000 and up')]  # also drawn in the menu
+
 def cost():
-    rows = [('Simple gunite pool', 45, 65, '$45,000 to $65,000'), ('Pool with a spa', 65, 125, '$65,000 to $125,000'), ('Custom pool, upgraded features', 100, 175, '$100,000 to $175,000'), ('Large project, premium finishes', 175, 220, '$175,000 and up')]
-    r = ''.join(f'<li style="--i:{i};--a:{a / 2.2:.2f}%;--w:{(b - a) / 2.2:.2f}%"{" class=open" if b == 220 else ""}><b>{n}</b><span>{v}</span><i></i></li>' for i, (n, a, b, v) in enumerate(rows))
+    r = ''.join(f'<li style="--i:{i};--a:{a / 2.2:.2f}%;--w:{(b - a) / 2.2:.2f}%"{" class=open" if b == 220 else ""}><b>{n}</b><span>{v}</span><i></i></li>' for i, (n, a, b, v) in enumerate(RANGES))
     return box('cost', 'What Houston builders publish', f'<ul class="bars">{r}</ul><div class="ax" aria-hidden="true">' + ''.join(f'<span style="left:{k / 2.2:.2f}%">{"$" + str(k) + "k" if k else "$0"}</span>' for k in (0, 50, 100, 150, 200)) + '</div>', 'Ranges from Houston-area builders\u2019 own price pages, 2026.')
 
 def time():

@@ -57,7 +57,7 @@ export function start(root, host = null) {
   hd.addEventListener('focusout', (e) => { if (open && e.relatedTarget && !hd.contains(e.relatedTarget)) show(null); });
   listen('keydown', (e) => { if (e.key === 'Escape' && (open || drawer.classList.contains('on'))) { const b = $(`.nav>[data-m="${open}"]`) || burger; closeAll(); b.focus(); } });
   burger.onclick = () => menu(!drawer.classList.contains('on'));
-  $$('.mega').forEach((m) => $$('.ml', m).forEach((a, i) => { const f = () => $$('.mv img', m).forEach((g, j) => g.classList.toggle('on', i === j)); a.onpointerenter = f; a.onfocus = f; }));
+  $$('.mega').forEach((m) => $$('.ml', m).forEach((a, i) => { const f = () => $$('.mv>*', m).forEach((g, j) => g.toggleAttribute('data-on', i === j)); a.onpointerenter = f; a.onfocus = f; }));
 
   // ---- small things: rings on buttons, reveals, lit words
   root.addEventListener('pointerenter', (e) => { const b = e.target.classList?.contains('btn') && e.target; if (!b || RM) return; const r = b.getBoundingClientRect(), i = document.createElement('i'); i.style.left = e.clientX - r.left + 'px'; i.style.top = e.clientY - r.top + 'px'; b.append(i); setTimeout(() => i.remove(), 820); }, true);
