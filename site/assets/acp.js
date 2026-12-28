@@ -1,14 +1,16 @@
 // Austin Custom Pools: page behaviour. No framework. The two 3D pieces load only when they are needed.
 const BASE = new URL('.', import.meta.url);
 const V = new URL(import.meta.url).search;
-const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// What a visitor picked in the accessibility menu: { size: 0-3, contrast, plain, space, lines, still, min }. Kept on their device only.
+const AX = { size: 0 }; try { Object.assign(AX, JSON.parse(localStorage.acpAccess || '{}')); } catch {}
+const RM = !!AX.still || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 // Returns stop(), which takes everything down again. Used when the element is removed.
 export function start(root, host = null) {
   const bye = new AbortController(), off = [], listen = (t, f, o = {}) => window.addEventListener(t, f, { signal: bye.signal, ...o });
   const $ = (s, e = root) => e.querySelector(s), $$ = (s, e = root) => [...e.querySelectorAll(s)];
-  root.classList.add('js');
+  root.classList.add('js'); access();
   const ticks = []; let queued = false;
   const tick = () => { queued = false; const y = scrollY, h = innerHeight; ticks.forEach((f) => f(y, h)); };
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
@@ -20,7 +22,7 @@ export function start(root, host = null) {
   let lenis = null;
   if (!RM && matchMedia('(pointer:fine)').matches) {
     import('./vendor/lenis.mjs').then(({ default: Lenis }) => {
-      lenis = new Lenis({ lerp: .115, wheelMultiplier: .95, prevent: (n) => n.closest?.('.mega,.drawer,dialog,.dz .dp,.dsv') });
+      lenis = new Lenis({ lerp: .115, wheelMultiplier: .95, prevent: (n) => n.closest?.('.axp,.mega,.drawer,dialog,.dz .dp,.dsv') });
       if (bye.signal.aborted) return lenis.destroy(); const r = (t) => { if (bye.signal.aborted) return; lenis.raf(t); requestAnimationFrame(r); }; requestAnimationFrame(r); off.push(() => lenis.destroy());
     }).catch(() => {});
   }
@@ -430,6 +432,45 @@ export function start(root, host = null) {
     const look = async () => { if (document.hidden) return; try { const t = await get(); if (!t) return; if (was && t !== was && !typing()) { sessionStorage.acpAt = location.pathname + '|' + Math.round(scrollY); location.reload(); } was ||= t; } catch {} };
     get().then((t) => { was = t; }).catch(() => {}); const tick2 = setInterval(look, 15000); listen('focus', look); off.push(() => clearInterval(tick2));
     try { const [p, y] = (sessionStorage.acpAt || '').split('|'); sessionStorage.removeItem('acpAt'); if (p === location.pathname) setTimeout(() => scrollTo({ top: +y, behavior: 'instant' }), 700); } catch {}
+  }
+
+  // ---- accessibility menu, bottom left. Each setting is a class on .acp; the styles are at the end of acp.css.
+  function access() {
+    const SET = [['contrast', 'High contrast'], ['plain', 'Plain font'], ['space', 'More text spacing'], ['lines', 'Underline links'], ['still', 'Stop movement']], PCT = ['100%', '115%', '130%', '150%'];
+    const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.6" cy="3.4" r="2" fill="currentColor" stroke="none"/><path d="M9.8 7.6v6.6h5.7l2.7 5.3 2-.9M9.8 10.4h5M7 11.3a5.5 5.5 0 1 0 7.5 6.6"/></svg>';
+    const ax = Object.assign(document.createElement('div'), { className: 'acc' });
+    ax.innerHTML = `<div class="axb"><button class="axo" type="button" aria-label="Accessibility menu" aria-expanded="false" aria-controls="axp">${ICON}</button><button class="axm" type="button" aria-label="Minimize accessibility button"></button></div>
+<button class="axt" type="button" aria-label="Accessibility menu" aria-expanded="false" aria-controls="axp" hidden>${ICON}</button>
+<div class="axp" id="axp" role="dialog" aria-labelledby="axh" hidden><div class="axh"><h2 id="axh" tabindex="-1">Accessibility</h2><button class="axx" type="button" aria-label="Close accessibility menu">\u2715</button></div>
+<div class="axr" role="group" aria-label="Text size"><b style="font-weight:500">Text size</b><div class="axz"><button type="button" aria-label="Smaller text">A\u2212</button><span aria-live="polite"></span><button type="button" aria-label="Larger text">A+</button></div></div>
+${SET.map(([k, t]) => `<button class="axr" type="button" role="switch" data-k="${k}">${t}</button>`).join('')}
+<div class="axf"><button type="button" data-do="reset">Reset</button><button type="button" data-do="min">Minimize button</button></div>
+<p class="axs" role="status"></p><p class="axs">Need a hand? Call <a href="tel:2813247200">281-324-7200</a></p></div>`;
+    const sk = $('.skip'); sk ? sk.after(ax) : root.prepend(ax);
+    const big = $('.axb', ax), btn = $('.axo', ax), tab = $('.axt', ax), pan = $('.axp', ax), [less, more] = $$('.axz button', ax), note = $('.axs', ax);
+    const paint = () => {
+      [1, 2, 3].forEach((n) => root.classList.toggle('t' + n, AX.size === n)); SET.forEach(([k]) => root.classList.toggle(k, !!AX[k]));
+      $$('[data-k]', ax).forEach((b) => b.setAttribute('aria-checked', !!AX[b.dataset.k])); $('.axz span', ax).textContent = PCT[AX.size] || PCT[AX.size = 0]; less.disabled = !AX.size; more.disabled = AX.size === 3;
+      ax.classList.toggle('min', !!AX.min); big.hidden = !!AX.min; tab.hidden = !AX.min;
+    };
+    const keep = () => { try { localStorage.acpAccess = JSON.stringify(AX); } catch {} paint(); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); }; // sections measure themselves again after the text changes size
+    const flip = (v) => { pan.hidden = !v; [btn, tab].forEach((b) => b.setAttribute('aria-expanded', v)); if (v) $('#axh', ax).focus({ preventScroll: true }); };
+    const shut = () => { flip(false); (AX.min ? tab : btn).focus({ preventScroll: true }); };
+    const tuck = () => { AX.min = true; keep(); shut(); };
+    // Movement is set up when a page starts, so a change opens the page again at the same spot. Not while someone is filling in a form or designing a pool.
+    const motion = () => {
+      if (AX.still) $$('video').forEach((v) => v.pause());
+      if ($('.dz') || $$('.form').some((f) => f.elements.project?.value || $$('input:checked', f).length || $$('input:not([type=radio],[type=checkbox]),textarea', f).some((x) => x.value))) { note.textContent = AX.still ? 'Movement on this page is reduced. It stops fully on the next page you open.' : 'Movement comes back on the next page you open.'; return; }
+      try { if (!localStorage.acpAccess) return; sessionStorage.acpBack = location.pathname + '|' + Math.round(scrollY); } catch { return; } location.reload();
+    };
+    btn.onclick = () => (pan.hidden ? flip(true) : shut()); $('.axm', ax).onclick = tuck; $('.axx', ax).onclick = shut;
+    tab.onclick = () => { AX.min = false; keep(); flip(true); };
+    less.onclick = () => { AX.size--; keep(); if (less.disabled) more.focus(); }; more.onclick = () => { AX.size++; keep(); if (more.disabled) less.focus(); };
+    $$('[data-k]', ax).forEach((b) => { b.onclick = () => { AX[b.dataset.k] = !AX[b.dataset.k]; keep(); if (b.dataset.k === 'still') motion(); }; });
+    $('[data-do=min]', ax).onclick = tuck; $('[data-do=reset]', ax).onclick = () => { const s = AX.still; Object.assign(AX, { size: 0 }); SET.forEach(([k]) => { AX[k] = false; }); keep(); note.textContent = 'Settings are back to normal.'; if (s) motion(); };
+    listen('keydown', (e) => { if (e.key === 'Escape' && !pan.hidden) shut(); }); listen('pointerdown', (e) => { if (!pan.hidden && !ax.contains(e.target)) flip(false); });
+    paint();
+    try { const [p, y] = (sessionStorage.acpBack || '').split('|'); sessionStorage.removeItem('acpBack'); if (y !== undefined && p === location.pathname) { flip(true); setTimeout(() => scrollTo({ top: +y, behavior: 'instant' }), 500); } } catch {}
   }
   return () => { // the element left the page
     bye.abort(); off.forEach((f) => f()); io.disconnect(); if (open || drawer.classList.contains('on')) closeAll(); if (window.__acpBuild) { window.__acpBuild.live = false; window.__acpBuild = null; } $$('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
