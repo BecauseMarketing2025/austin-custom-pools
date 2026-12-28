@@ -14,7 +14,11 @@ const DEEP = { x0: -2.4, x1: 5, z0: -2.5, z1: 2.5, d: 2.3 };
 const SPA = { x0: 5, x1: 7.6, z0: -2.5, z1: .1, d: 1.1 };
 const WALL = { x0: -2, x1: 4.2, z0: -3.35, z1: -2.85, h: 1.15 };
 
-export function build(canvas) {
+// Brandon's animated yard (tools/yard_film.py) takes over once the 3D one is finished. These are the camera and picture centre that
+// put the 3D pool, spa, wall and house on top of the ones in its 1280 x 720 frame, to within about 5 px.
+const FILM = { a: .3766, el: .4317, r: 35.45, at: [2.861, .2387, -1.3629], f: 1346.8, cx: 947.36, cy: 324.2 };
+
+export function build(canvas, film) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
   R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.08;
@@ -225,7 +229,7 @@ export function build(canvas) {
     tile(s(6) * 1.5); stone(s(6) * 1.05); deck(s(7) * 1.05); bed.visible = p > 7.25; bed.position.y = lerp(-.03, .005, ease((p - 7.2) * 3));
     pvc.concat(wire).forEach((e) => { if (p > 7.9) e.visible = false; });
     wipe.value = lerp(-6, 9, ease(s(8)));
-    const fill = ease(s(9) * 1.7), dusk = ease((p - 9.25) / .7), gold = ease((p - 8.3) / .9) * (1 - dusk);
+    const fill = ease(s(9) * 1.7), dusk = ease((p - 9.2) / .55), gold = ease((p - 8.3) / .9) * (1 - dusk);
     water.visible = fill > .002; water.position.y = lerp(-2.05, -.17, fill); spaW.visible = fill > .3; spaW.position.y = lerp(-.8, .36, clamp((fill - .3) / .7));
     wu.a.value = clamp((fill - .82) / .15); falls.concat(spill).forEach((e) => { e.visible = fill > .82; }); water.material.uniforms.a = { value: 1 }; spaW.material.uniforms.a = water.material.uniforms.a;
     const lv = ease((p - 7.6) * 2); lounge.visible = lv > .01; lounge.scale.setScalar(Math.max(.01, lv));
@@ -236,15 +240,28 @@ export function build(canvas) {
     const fl = .85 + Math.sin(time * 11) * .08 + Math.sin(time * 17.3) * .07; fires.forEach((e, i) => { e.material.opacity = dusk * fl; e.scale.y = e.scale.x * (1 + Math.sin(time * 9 + i) * .12); });
     pl[0].intensity = pl[1].intensity = Math.max(dusk * 16, test * 9); pl[2].intensity = pl[3].intensity = dusk * 13 * fl; pl[4].intensity = dusk * 14;
     // camera
-    const q = ease(p / 10), wide = W0 / H0 > 1.05, a = lerp(-.62, .42, q) + Math.sin(time * .15) * .015, el = lerp(.80, .40, ease((p - 5) / 5)), r = (wide ? lerp(45, 37, q) : lerp(84, 68, q)) * (wide ? clamp(1.26 * H0 / W0 / (W0 >= 2000 ? .63 : .69), 1, 1.32) : 1);
-    cam.position.set(Math.sin(a) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(a) * Math.cos(el) * r); cam.lookAt(0, -.6, -.6);
+    const q = ease(p / 10), wide = W0 / H0 > 1.05, m = filmOn ? ease((p - 8.8) / .9) : 0, a = lerp(lerp(-.62, .42, q) + Math.sin(time * .15) * .015, FILM.a, m), el = lerp(lerp(.80, .40, ease((p - 5) / 5)), FILM.el, m), r = lerp((wide ? lerp(45, 37, q) : lerp(84, 68, q)) * (wide ? clamp(1.26 * H0 / W0 / (W0 >= 2000 ? .63 : .69), 1, 1.32) : 1), FILM.r, m), [tx, ty, tz] = FILM.at;
+    const cx = tx * m, cy = lerp(-.6, ty, m), cz = lerp(-.6, tz, m), o = 1 - m; // the camera turns around a point that slides from the yard's middle to the film's
+    cam.position.set(cx + Math.sin(a) * Math.cos(el) * r, cy + .6 * o + Math.sin(el) * r, cz + .6 * o + Math.cos(a) * Math.cos(el) * r); cam.lookAt(cx, cy, cz);
     if (wide) cam.setViewOffset(W0, H0, -W0 * (W0 >= 2000 ? .175 : .16), 0, W0, H0); else cam.setViewOffset(W0, H0, 0, H0 * .10, W0, H0);
+    if (m) { const [x, y, s] = rect(), k = 1 / (FILM.f * s), X = x + FILM.cx * s, Yc = y + FILM.cy * s, e = cam.projectionMatrix.elements; lens.makePerspective(-X * k, (W0 - X) * k, Yc * k, -(H0 - Yc) * k, 1, 200); lens.elements.forEach((v, i) => { e[i] = lerp(e[i], v, m); }); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   }
-  function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w === W0 && h === H0) return; W0 = w; H0 = h; R.setPixelRatio(Math.min(devicePixelRatio || 1, w < 760 ? 1.5 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-  function frame(now) { raf = 0; if (!live) return; size(); const dt = Math.min(.25, (now - tl) / 1000); tl = now; P += (target - P) * (1 - Math.exp(-dt * 8)); if (Math.abs(target - P) < .0005) P = target; pose(P, (now - t0) / 1000); R.render(S, cam); raf = requestAnimationFrame(frame); }
+  // ---- the hand-over to the film: where its frame sits on the screen, and a reveal that spreads out from the pool
+  const lens = new T.Matrix4(); let filmOn = false, K = 0, shown = -1;
+  function rect() { // left, top, scale of the 1280 x 720 frame
+    const wide = W0 / H0 > 1.05, w = wide ? Math.min(W0, H0 * 1.9) : W0 * 1.44; return [W0 - w, wide ? (H0 - w * .5625) / 2 + H0 * .02 : H0 * .40 - w * .28, w / 1280];
+  }
+  function hand(dt) {
+    if (!film) return; const want = filmOn ? clamp((P - 9.68) / .32) : 0; K = Math.abs(want - K) < .002 ? want : K + (want - K) * (1 - Math.exp(-dt * 6));
+    if (filmOn && P > 9.2) { if (film.paused) film.play().catch(() => {}); } else if (!film.paused && filmOn) film.pause();
+    if (K === shown) return; shown = K; film.style.visibility = K ? 'visible' : ''; film.style.setProperty('--k', K.toFixed(4)); canvas.style.opacity = 1 - clamp((K - .5) / .4);
+  }
+  function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w === W0 && h === H0) return; W0 = w; H0 = h; R.setPixelRatio(Math.min(devicePixelRatio || 1, w < 760 ? 1.5 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (film) { const [x, y, s] = rect(); film.style.cssText += `;left:${x}px;top:${y}px;width:${1280 * s}px;height:${720 * s}px`; } }
+  function frame(now) { raf = 0; if (!live) return; size(); const dt = Math.min(.25, (now - tl) / 1000); tl = now; P += (target - P) * (1 - Math.exp(-dt * 8)); if (Math.abs(target - P) < .0005) P = target; hand(dt); if (K < 1) { pose(P, (now - t0) / 1000); R.render(S, cam); } raf = requestAnimationFrame(frame); }
   return {
     set p(v) { target = clamp(v, 0, 10); },
-    set live(v) { live = v; if (v && !raf) raf = requestAnimationFrame(frame); },
+    set film(v) { filmOn = v; }, // true once it really plays; until then, and if it never does, the 3D night scene is the ending
+    set live(v) { live = v; if (!v && film && filmOn) film.pause(); if (v && !raf) raf = requestAnimationFrame(frame); },
     still(v) { size(); pose(v, 2); R.render(S, cam); }, // one frame, for tests and reduced motion
   };
 }

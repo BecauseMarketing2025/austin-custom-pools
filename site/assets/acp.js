@@ -113,15 +113,17 @@ export function start(root, host = null) {
   const B = $('.build');
   if (B) {
     let S = null, loading = false, cur = -1; const beats = $$('.beat', B), rail = $$('.rail button', B), cv = $('canvas', B), n = beats.length;
-    const load = () => { if (loading) return; loading = true; import('./build3d.js' + V).then((m) => { S = m.build(cv); window.__acpBuild = S; ask(); }).catch((e) => console.warn('3D build not available', e)); };
+    const fm = $('video', B), K = n * 1.116; let wanted = false; // K: scroll to stages, leaving a stretch at the end for the finished yard
+    const roll = () => { wanted = true; if (RM || !fm || navigator.connection?.saveData) return; fm.muted = true; fm.style.setProperty('--cut', `url(${new URL('yard-film.webp' + V, BASE).href})`); fm.ontimeupdate = () => { if (fm.currentTime > .05) { fm.ontimeupdate = null; S.film = true; } }; fm.src = new URL('yard-film.mp4' + V, BASE).href; fm.play().catch(() => {}); };
+    const load = () => { if (loading) return; loading = true; import('./build3d.js' + V).then((m) => { S = m.build(cv, fm); window.__acpBuild = S; ask(); }).catch((e) => console.warn('3D build not available', e)); };
     ticks.push(() => {
       if (!near(B, innerHeight * 1.5)) { if (S) S.live = false; return; } load();
-      const p = prog(B), P = clamp(p * 1.03 * n, 0, n), i = Math.min(n - 1, Math.floor(P));
-      if (S) { S.live = near(B, 0); S.p = P; }
+      const p = prog(B), P = clamp(p * K, 0, n), i = Math.min(n - 1, Math.floor(P));
+      if (S) { S.live = near(B, 0); S.p = P; if (P > 4 && !wanted) roll(); }
       if (i !== cur) { cur = i; beats.forEach((b, j) => { b.classList.toggle('on', j === i); b.classList.toggle('was', j < i); }); rail.forEach((r, j) => r.setAttribute('aria-current', j === i ? 'step' : 'false')); }
       rail.forEach((r, j) => r.style.setProperty('--f', clamp(P - j)));
     });
-    rail.forEach((r, j) => { r.onclick = () => go(B.offsetTop + absTop(B.offsetParent) + (B.offsetHeight - innerHeight) * ((j + .82) / n / 1.03)); });
+    rail.forEach((r, j) => { r.onclick = () => go(B.offsetTop + absTop(B.offsetParent) + (B.offsetHeight - innerHeight) * ((j < n - 1 ? j + .82 : n + .45) / K)); });
   }
   function absTop(e) { return e ? e.getBoundingClientRect().top + scrollY : 0; }
 
