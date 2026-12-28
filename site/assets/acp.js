@@ -286,7 +286,7 @@ export function start(root, host = null) {
   // the menus: their pictures load when someone reaches for the header or the phone menu, not with the page
   const kept = (m) => { m.loading = 'lazy'; const b = m.closest('[data-full]'); if (b) b.dataset.full = new URL(b.dataset.full + V, BASE).href; m.src = new URL((b || m.closest('.mv') || innerWidth < 500 ? m.dataset.a.replace('.', '-s.') : m.dataset.a) + V, BASE).href; };
   const fill = (box) => { $$('img[data-ms]', box).forEach((m) => { m.src = m.dataset.ms; }); $$('img[data-mb]', box).forEach((m) => { m.src = new URL(m.dataset.mb + V, BASE).href; }); $$('img[data-ph]', box).forEach(kept); };
-  ['pointerenter', 'focusin'].forEach((t) => hd.addEventListener(t, () => { if (hd.dataset.f) return; hd.dataset.f = 1; if (innerWidth > 1180) fill(hd); fill(drawer); }));
+  ['pointerenter', 'focusin', 'click'].forEach((t) => hd.addEventListener(t, () => { if (hd.dataset.f) return; hd.dataset.f = 1; if (innerWidth > 1180) fill(hd); fill(drawer); }));
   $$('img[data-ph]').forEach((m) => { if (!m.closest('.mega')) kept(m); }); // photos kept on GitHub, not in the Wix library
   $$('.dzh').forEach((e) => { const im = $$('.dim img', e); let i = 0, z = 2, vis = false, t = 0; const load = (n) => { const g = im[n]; if (!g.src) g.src = new URL((innerWidth < 760 ? g.dataset.a.replace('.', 'm.') : g.dataset.a) + V, BASE).href; return g.decode().catch(() => {}); };
     const next = () => { if (!vis || bye.signal.aborted) return; const n = (i + 1) % im.length; load(n).then(() => { if (!vis) return; const g = im[n]; g.style.zIndex = z++; if (g.animate) g.animate([{ clipPath: 'circle(0% at 50% 62%)' }, { clipPath: 'circle(120% at 50% 62%)' }], { duration: 1500, easing: 'cubic-bezier(.6,0,.2,1)' }); i = n; }); };
