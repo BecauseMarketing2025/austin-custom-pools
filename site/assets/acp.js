@@ -38,10 +38,14 @@ export function start(root, host = null) {
     $$('.nav>[data-m]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.m === id)); $$('.mega').forEach((m) => m.classList.toggle('on', m.id === 'm-' + id));
     hd.classList.toggle('open', !!id || drawer.classList.contains('on'));
   };
+  // the promo bar: at the top of the page only, and gone for good once someone closes it
+  const pb = $('.pbar'); let pbOn = false; try { pbOn = !!pb && localStorage.acpPromo !== pb.dataset.id; } catch { pbOn = !!pb; }
+  const bar = () => pbOn && root.classList.toggle('pbo', scrollY < 40 && !drawer.classList.contains('on'));
+  if (pbOn) { pb.hidden = false; setTimeout(bar, 700); ticks.push(bar); $('button', pb).onclick = () => { root.classList.remove('pbo'); pbOn = false; try { localStorage.acpPromo = pb.dataset.id; } catch {} setTimeout(() => { pb.hidden = true; }, 500); burger.offsetParent ? burger.focus({ preventScroll: true }) : $('.nav>*').focus({ preventScroll: true }); }; }
   // the phone menu fills with water; the shader loads on the first touch of the button
   let liq = null, wading = null; const wade = () => (wading ||= import('./water.js' + V).then(({ liquid }) => { liq = liquid($('canvas', drawer), { reduced: RM }); if (liq) drawer.classList.add('wet'); }).catch(() => {}));
   burger.addEventListener('pointerdown', wade, { passive: true }); if (matchMedia('(max-width:1100px)').matches) setTimeout(wade, 2500);
-  const menu = (v) => { wade().then(() => liq?.open(drawer.classList.contains('on'))); drawer.classList.toggle('on', v); hd.classList.toggle('dip', v); burger.setAttribute('aria-expanded', v); hd.classList.toggle('open', v); document.documentElement.style.overflow = v ? 'hidden' : ''; };
+  const menu = (v) => { wade().then(() => liq?.open(drawer.classList.contains('on'))); drawer.classList.toggle('on', v); bar(); hd.classList.toggle('dip', v); burger.setAttribute('aria-expanded', v); hd.classList.toggle('open', v); document.documentElement.style.overflow = v ? 'hidden' : ''; };
   const closeAll = () => { show(null); if (drawer.classList.contains('on')) menu(false); };
   const hover = matchMedia('(hover:hover)').matches;
   $$('.nav>[data-m]').forEach((b) => {
