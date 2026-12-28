@@ -20,7 +20,7 @@
       if (location.hostname === 'static.parastorage.com') return this.preview();
       this.style.cssText += ';display:block;width:100%;height:auto;min-height:100vh;background:#061a2e';
       this.mark = MARK; const v = Object.assign(document.createElement('div'), { className: 'acpv', innerHTML: MARK }); v.setAttribute('aria-hidden', 'true'); document.documentElement.append(v);
-      const cap = setTimeout(() => this.loaded(), 12000); this.loaded = () => { clearTimeout(cap); v.classList.add('out'); setTimeout(() => v.remove(), 600); this.loaded = () => {}; }; // the page calls loaded() as soon as it is ready; nobody waits longer than 12 seconds
+      const cap = setTimeout(() => this.loaded(), 12000); this.loaded = () => { performance.mark('acp-ready'); clearTimeout(cap); v.classList.add('out'); setTimeout(() => v.remove(), 600); this.loaded = () => {}; }; // the page calls loaded() as soon as it is ready; nobody waits longer than 12 seconds
       this.ahead(this.page());
       this.load().catch((e) => {
         console.error('acp-site', e); this.loaded();
