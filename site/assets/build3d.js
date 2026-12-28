@@ -249,7 +249,7 @@ export function build(canvas, film) {
   // ---- the hand-over to the film: where its frame sits on the screen, and a reveal that spreads out from the pool
   const lens = new T.Matrix4(); let filmOn = false, K = 0, shown = -1;
   function rect() { // left, top, scale of the 1280 x 720 frame
-    const wide = W0 / H0 > 1.05, w = wide ? Math.min(W0, H0 * 1.9) : W0 * 1.44; return [W0 - w, wide ? (H0 - w * .5625) / 2 + H0 * .02 : H0 * .40 - w * .28, w / 1280];
+    const wide = W0 / H0 > 1.05, w = wide ? Math.min(W0 * (W0 >= 2000 ? .92 : 1), H0 * 1.9) : W0 * 1.44; return [W0 - w, wide ? (H0 - w * .5625) / 2 + H0 * .02 : H0 * .40 - w * .28, w / 1280];
   }
   function hand(dt) {
     if (!film) return; const want = filmOn ? clamp((P - 9.68) / .32) : 0; K = Math.abs(want - K) < .002 ? want : K + (want - K) * (1 - Math.exp(-dt * 6));
