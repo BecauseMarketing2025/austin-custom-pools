@@ -244,7 +244,8 @@ export function start(root, host = null) {
     const sl = [...$$('.slide', K), $('.quote')], bar = $('.dk'), num = $('span', bar), full = $('.df', bar); let at = 0;
     const tops = () => { let y = absTop(K); return sl.map((s) => { const t = y; y += s.offsetHeight; return t; }); }; // measured by height, because a pinned slide reports where it is stuck
     ticks.push((y, h) => { const t = tops(); at = t.reduce((n, v, i) => (y + h * .5 >= v ? i : n), 0); const s = `${at + 1} of ${sl.length}`; if (num.textContent !== s) num.textContent = s; bar.classList.toggle('off', y > t[t.length - 1] + h * .6); });
-    const pin = () => sl.slice(0, -1).forEach((s) => { s.style.top = Math.min(0, innerHeight - s.offsetHeight) + 'px'; }); pin(); listen('resize', pin); listen('load', pin); // a slide taller than the screen scrolls to its end before it pins
+    const pin = () => sl.slice(0, -1).forEach((s) => { s.style.top = getComputedStyle(s).position === 'sticky' ? Math.min(0, innerHeight - s.offsetHeight) + 'px' : ''; }); pin(); listen('resize', pin); listen('load', pin); // a slide taller than the screen scrolls to its end before it pins. On phones slides don't pin, and an offset would push them over each other
+    if (innerWidth <= 900) { $$('.rv,.wipe', K).forEach((e) => e.classList.add('in')); $$('img', K).forEach((m) => { m.loading = 'eager'; }); } // so a phone's full-page capture or PDF has every slide filled in
     const to = (d) => { const t = tops(); go(t[clamp(at + d, 0, sl.length - 1)]); };
     $('.dp', bar).onclick = () => to(-1); $('.dn', bar).onclick = () => to(1);
     if (document.documentElement.requestFullscreen) { full.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; }, { signal: bye.signal }); } else full.remove();
