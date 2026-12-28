@@ -106,7 +106,7 @@ export function start(root, host = null) {
   // ---- film
   const F = $('.film');
   if (F) {
-    const v = $('video', F); new IntersectionObserver(([e]) => { if (e.isIntersecting) { if (!v.src) { v.src = innerWidth < 760 ? v.dataset.s : v.dataset.l; v.onloadedmetadata = () => { v.currentTime = 1.6; }; } if (!RM) v.play().catch(() => {}); } else v.pause(); }, { rootMargin: '60% 0px' }).observe(F);
+    const v = $('video', F); const po = new IntersectionObserver(([e]) => { if (e.isIntersecting) { v.poster = v.dataset.p; po.disconnect(); } }, { rootMargin: '150% 0px' }); po.observe(F); new IntersectionObserver(([e]) => { if (e.isIntersecting) { if (!v.src) { v.src = innerWidth < 760 ? v.dataset.s : v.dataset.l; v.onloadedmetadata = () => { v.currentTime = 1.6; }; } if (!RM) v.play().catch(() => {}); } else v.pause(); }, { rootMargin: '60% 0px' }).observe(F);
     v.ontimeupdate = () => { if (v.currentTime > 21.2) v.currentTime = 1.6; }; // the first and last second are a logo card
     ticks.push(() => { if (!near(F)) return; const b = F.getBoundingClientRect(), p = clamp((innerHeight * .35 - b.top) / (b.height - innerHeight * .9)); F.style.setProperty('--p', clamp(p / .68)); F.style.setProperty('--q', clamp((p - .62) / .2)); });
   }
@@ -283,8 +283,11 @@ export function start(root, host = null) {
   const seen = () => { root.style.visibility = ''; }; if (Date.now() - wet < 15000) { root.style.visibility = 'hidden'; setTimeout(seen, 2500); sea().then(async (w) => { w.fill(!!host?.loaded); requestAnimationFrame(() => requestAnimationFrame(seen)); const im = $('main>:first-child img[src]'); await Promise.race([im ? im.decode().catch(() => {}) : 0, new Promise((r) => setTimeout(r, 1200))]); await yardUp; host?.loaded?.(); setTimeout(() => w.open(), 160); }).catch(() => { seen(); host?.loaded?.(); }); } else setTimeout(() => yardUp.then(() => host?.loaded?.())); // the loading logo goes when the page, or the 3D yard, is ready
 
   // ---- Home: finished designs, each one opening over the last like a drop in the water
-  $$('img[data-mb]').forEach((m) => { m.src = new URL(m.dataset.mb + V, BASE).href; }); // the 3D designer callout in the menus
-  $$('img[data-ph]').forEach((m) => { m.loading = 'lazy'; const b = m.closest('[data-full]'); if (b) b.dataset.full = new URL(b.dataset.full + V, BASE).href; m.src = new URL((b || m.closest('.mv') || innerWidth < 500 ? m.dataset.a.replace('.', '-s.') : m.dataset.a) + V, BASE).href; }); // photos kept on GitHub, not in the Wix library
+  // the menus: their pictures load when someone reaches for the header or the phone menu, not with the page
+  const kept = (m) => { m.loading = 'lazy'; const b = m.closest('[data-full]'); if (b) b.dataset.full = new URL(b.dataset.full + V, BASE).href; m.src = new URL((b || m.closest('.mv') || innerWidth < 500 ? m.dataset.a.replace('.', '-s.') : m.dataset.a) + V, BASE).href; };
+  const fill = (box) => { $$('img[data-ms]', box).forEach((m) => { m.src = m.dataset.ms; }); $$('img[data-mb]', box).forEach((m) => { m.src = new URL(m.dataset.mb + V, BASE).href; }); $$('img[data-ph]', box).forEach(kept); };
+  ['pointerenter', 'focusin'].forEach((t) => hd.addEventListener(t, () => { if (hd.dataset.f) return; hd.dataset.f = 1; if (innerWidth > 1180) fill(hd); fill(drawer); }));
+  $$('img[data-ph]').forEach((m) => { if (!m.closest('.mega')) kept(m); }); // photos kept on GitHub, not in the Wix library
   $$('.dzh').forEach((e) => { const im = $$('.dim img', e); let i = 0, z = 2, vis = false, t = 0; const load = (n) => { const g = im[n]; if (!g.src) g.src = new URL((innerWidth < 760 ? g.dataset.a.replace('.', 'm.') : g.dataset.a) + V, BASE).href; return g.decode().catch(() => {}); };
     const next = () => { if (!vis || bye.signal.aborted) return; const n = (i + 1) % im.length; load(n).then(() => { if (!vis) return; const g = im[n]; g.style.zIndex = z++; if (g.animate) g.animate([{ clipPath: 'circle(0% at 50% 62%)' }, { clipPath: 'circle(120% at 50% 62%)' }], { duration: 1500, easing: 'cubic-bezier(.6,0,.2,1)' }); i = n; }); };
     const o = new IntersectionObserver(([x]) => { vis = x.isIntersecting; clearInterval(t); if (vis) { load(0); if (!RM) { load(1); t = setInterval(next, 3400); } } }, { rootMargin: '30% 0px' }); o.observe(e); off.push(() => { o.disconnect(); clearInterval(t); }); });

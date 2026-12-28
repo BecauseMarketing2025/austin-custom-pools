@@ -39,3 +39,37 @@ export async function blog_SiteMap() {
     return e;
   });
 }
+
+// /pools and /pools/<town>-tx: every page in areas.json on GitHub (written by build.py from areas.py).
+// The entry with an empty slug is the "Areas we serve" page. New towns need no change here.
+const AREAS = 'https://becausemarketing2025.github.io/austin-custom-pools/areas.json';
+const AREA_SITE = 'https://www.austincustompools.net/pools';
+const AREA_PAGE = 'Area Page';
+let areasKept = null, areasAt = 0;
+
+async function areas() {
+  if (areasKept && Date.now() - areasAt < 300000) return areasKept;
+  try {
+    const r = await fetch(AREAS, { method: 'get' });
+    if (r.ok) { areasKept = await r.json(); areasAt = Date.now(); }
+  } catch (e) { console.error(e); }
+  return areasKept || [];
+}
+
+export async function pools_Router(request) {
+  const slug = request.path[0] || '';
+  const a = request.path.length > 1 ? null : (await areas()).find((x) => x.slug === slug);
+  if (!a) return notFound();
+  return ok(AREA_PAGE, a, {
+    title: a.title, description: a.description, noIndex: false,
+    metaTags: { 'og:title': a.title, 'og:description': a.description, 'og:image': a.image, 'og:type': 'website', 'og:url': slug ? AREA_SITE + '/' + slug : AREA_SITE },
+  });
+}
+
+export async function pools_SiteMap() {
+  return (await areas()).map((a) => {
+    const e = new WixRouterSitemapEntry(a.slug || 'pools');
+    Object.assign(e, { pageName: AREA_PAGE, url: a.slug ? '/pools/' + a.slug : '/pools', title: a.title });
+    return e;
+  });
+}

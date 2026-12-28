@@ -70,12 +70,13 @@
       const page = this.page();
       const doc = new DOMParser().parseFromString(await this.fetchPage(page === 'index' ? '/' : '/' + page), 'text/html');
       const css = doc.querySelector('link[rel=stylesheet]').getAttribute('href'), js = doc.querySelector('script[type=module]').getAttribute('src'); this.ahead(page, js.slice((js + '?').indexOf('?')));
+      doc.head.querySelectorAll('script[type="application/ld+json"]').forEach((x) => document.head.append(Object.assign(document.createElement('script'), { type: x.type, textContent: x.textContent }))); // who Austin Custom Pools is, in the form search engines read
       const styled = document.querySelector(`link[href="${BASE + css}"]`) ? 0 : new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: BASE + css, onload: ok, onerror: ok })); });
       const [{ start }] = await Promise.all([import(BASE + js), styled]); // both ready before anything shows, so a form can't be sent before its code is attached
       const root = document.importNode(doc.querySelector('.acp'), true);
       const rc = new URLSearchParams(location.search).get('rc'), q = rc ? `?rc=${encodeURIComponent(rc)}` : ''; // a Wix test site stays on the test site
       root.querySelectorAll('a[href]').forEach((a) => { // remodel.html becomes /remodel, so visitors move between real Wix pages
-        const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1].replace(/^blog-/, 'blog/')) + q + (m[2] || ''));
+        const m = a.getAttribute('href').match(/^([\w-]+)\.html(#.*)?$/); if (m) a.setAttribute('href', (m[1] === 'index' ? '/' : '/' + m[1].replace(/^blog-/, 'blog/').replace(/^(.+-tx)$/, 'pools/$1')) + q + (m[2] || ''));
       });
       await this.drawn; // the page opens once the logo is complete, so its own opening is seen too
       if (!this.isConnected) return; this.replaceChildren(root); this.unbox();
