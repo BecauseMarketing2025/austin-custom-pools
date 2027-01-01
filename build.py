@@ -498,7 +498,7 @@ class Plain(HTMLParser):
 (OUT / 'seo').mkdir(exist_ok=True)
 NAV = [('index','Home'),('new-construction','New construction'),('design-your-pool','Design your pool'),('process','The process'),('3d-designs','3D designs'),('remodel','Pool remodels'),('pool-resurfacing-houston-tx','Pool resurfacing'),('projects','Project stories'),('features','Features'),('financing','Financing'),('about-us','Austin\u2019s story'),('testimonials','Testimonials'),('pool-school','Pool School'),('blog','Before you dig'),('pools','Areas we serve'),('review','Review us'),('social','Social'),('privacy','Privacy')]
 for name, (title, desc, body) in PAGES.items():
-    p = Plain(); p.feed('<ul>' + ''.join(f'<li><a href="{k}.html">{t}</a></li>' for k, t in NAV) + '</ul>' + body + f'<script type="application/ld+json">{LD}</script>' + '<p>Austin Custom Pools, PO Box 781, Huffman, TX 77336. <a href="tel:2813247200">281-324-7200</a>, <a href="mailto:info@austincustompools.net">info@austincustompools.net</a></p>'); p.close()
+    p = Plain(); p.feed('<ul>' + ''.join(f'<li><a href="{k}.html">{t}</a></li>' for k, t in NAV) + '</ul>' + body + f'<script type="application/ld+json">{LD}</script>' + '<p>Austin Custom Pools, PO Box 781, Huffman, TX 77336. <a href="tel:2813247200">281-324-7200</a>, <a href="mailto:info@austincustompools.net">info@austincustompools.net</a></p><p><a href="https://www.becausemarketing.net/">Proudly created by Because Marketing</a></p>'); p.close()
     t = re.sub(r'\s+', ' ', ''.join(p.o)); t = re.sub(r'<(\w+)>\s*</\1>', '', t)
     (OUT / 'seo' / f'{name}.html').write_text(t)
 # what Wix's router needs to know about each article (wix/backend/routers.js reads this)
